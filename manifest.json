@@ -1,0 +1,30 @@
+{
+  "name": "Sistema con Yape",
+  "short_name": "Sistema Yape",
+  "lang": "es-PE",
+  "start_url": "./mostrador.html",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#0d6e5f",
+  "background_color": "#eef2ef",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
