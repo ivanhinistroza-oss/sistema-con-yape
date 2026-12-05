@@ -21,7 +21,10 @@ tu Mostrador de siempre y el panel de Yapes siguen igual.
 Cada trabajador usa el **mismo nombre y PIN del panel de Yapes** (los que creas en Admin del panel).
 Se pide una sola vez por equipo. El administrador del panel puede **Liberar** un Yape usado por error.
 
-## Todavía no está publicado
+## Dónde abrirlo
 
-Para usarlo en la tienda hay que subirlo a internet (como una página nueva de GitHub, al lado del Mostrador).
-Claude lo hace cuando se lo pidas.
+https://ivanhinistroza-oss.github.io/sistema-con-yape/
+
+- Entras con el **mismo correo y contraseña de tu Mostrador**: ves los mismos productos, ventas y caja.
+- Para tenerlo como app: ábrelo en Chrome o Edge y toca **Instalar app** (en el menú) o **Agregar a pantalla de inicio** en el celular.
+- Luego toca **Yapes** en el menú y entra con tu nombre y PIN del panel de Yapes.
