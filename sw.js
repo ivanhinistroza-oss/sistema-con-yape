@@ -1,4 +1,4 @@
-const CACHE_NAME = "mostrador-yapes-20261204b";
+const CACHE_NAME = "mostrador-yapes-20261204c";
 // librerías de Firebase: se guardan para poder abrir la app sin internet
 const SDK_ORIGIN = "https://www.gstatic.com";
 const APP_FILES = [
@@ -87,5 +87,17 @@ self.addEventListener("fetch", event => {
     const response = await fetch(request);
     if (response.ok) await cache.put(request, response.clone());
     return response;
+  })());
+});
+
+// al tocar el aviso de un Yape: abre la app (o la trae al frente) lista para cobrar con ese Yape
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const id = event.notification.data && event.notification.data.yapeId;
+  event.waitUntil((async () => {
+    const ventanas = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const app = ventanas.find(c => c.url.includes("/mostrador.html"));
+    if (app) { await app.focus(); if (id) app.postMessage({ tipo: "yape-cobrar", yapeId: id }); return; }
+    await self.clients.openWindow("./mostrador.html" + (id ? "#yape-cobrar-" + id : ""));
   })());
 });

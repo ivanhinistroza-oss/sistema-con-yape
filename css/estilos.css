@@ -1228,3 +1228,33 @@ nav.tabs button.tab-sub[aria-selected="true"]::before{border-color:var(--accent)
 .yape-elegir button[aria-checked="true"] small{color:#fff;opacity:.85}
 .yape-nota{font-size:12px;margin:0}
 @media (max-width:700px){.yape-franja{grid-template-columns:1fr}.yape-franja>div{grid-template-columns:1fr auto;align-items:baseline}.yape-franja small{grid-column:1/-1}.yape-ticket{flex-direction:column;align-items:stretch}.yape-t-side{justify-items:start;text-align:left}}
+/* aviso grande de Yape nuevo */
+#yape-avisos{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));right:14px;z-index:40;display:grid;gap:10px;width:min(340px,calc(100vw - 28px))}
+.yape-aviso{position:relative;overflow:hidden;padding:14px 16px 16px;border-radius:16px;color:#fff;background:linear-gradient(135deg,#7a2696,#4a0e5c);box-shadow:0 14px 40px rgba(40,0,60,.45),0 0 0 3px rgba(0,200,150,.9);animation:yapeEntra .45s cubic-bezier(.2,1.4,.4,1),yapeLatido 1.2s ease-in-out .5s 3}
+.yape-aviso.sale{animation:yapeSale .25s ease-in forwards}
+.yape-aviso-top{display:flex;align-items:center;gap:8px}
+.yape-aviso-chip{background:#00c896;color:#06251c;font-weight:800;font-size:12px;letter-spacing:.04em;text-transform:uppercase;padding:3px 9px;border-radius:999px}
+.yape-aviso-top small{opacity:.8}
+.yape-aviso-x{margin-left:auto;background:rgba(255,255,255,.15);border:0;color:#fff;width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:14px}
+.yape-aviso-monto{display:block;margin-top:6px;font:800 38px/1.1 var(--f-display);letter-spacing:-.01em}
+.yape-aviso-nombre{font-weight:600;font-size:16px;overflow-wrap:anywhere}
+.yape-aviso-mudo{margin:8px 0 0;font-size:13px;background:rgba(255,255,255,.14);padding:6px 9px;border-radius:8px}
+.yape-aviso-acc{display:flex;gap:8px;margin-top:12px}
+.yape-aviso-acc button{flex:1;min-height:42px;border-radius:10px;border:0;font:700 14px var(--f-body);cursor:pointer}
+.yape-aviso-cobrar{background:#00c896;color:#06251c}
+.yape-aviso-ver{background:rgba(255,255,255,.16);color:#fff;flex:0 0 auto!important;padding:0 14px}
+.yape-aviso-barra{position:absolute;left:0;bottom:0;height:4px;width:100%;background:#00c896;transform-origin:left;animation:yapeBarra 60s linear forwards}
+@keyframes yapeEntra{from{opacity:0;transform:translateX(40px) scale(.9)}to{opacity:1;transform:none}}
+@keyframes yapeSale{to{opacity:0;transform:translateX(40px)}}
+@keyframes yapeLatido{50%{transform:scale(1.035)}}
+@keyframes yapeBarra{to{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.yape-aviso,.yape-aviso-barra{animation:none}}
+@media (max-width:700px){#yape-avisos{left:14px;right:14px;width:auto;top:calc(62px + env(safe-area-inset-top,0px))}}
+/* ajustes de avisos en la pantalla Yapes */
+.yape-ajustes{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 10px;font-size:13px}
+.yape-aj-t{font-weight:600;color:var(--muted)}
+.yape-aj{min-height:34px;padding:5px 11px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--muted);font:600 13px var(--f-body);cursor:pointer}
+.yape-aj[aria-pressed="true"]{background:var(--yape-soft);border-color:var(--yape);color:var(--fg)}
+.yape-aj.destacar{background:var(--yape);border-color:var(--yape);color:#fff}
+.yape-aj-ok{color:var(--accent);font-weight:600}
+.yape-aj-no{color:var(--bad);font-weight:600}

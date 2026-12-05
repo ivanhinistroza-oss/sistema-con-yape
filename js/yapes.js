@@ -47,7 +47,7 @@ function yapeMirando() {
 function yapeProgramar(ms) {
   clearTimeout(yapeTimer);
   if (!yapeSesion) return;
-  yapeTimer = setTimeout(yapeConsultar, ms ?? (yapeMirando() ? 4000 : document.hidden ? 60000 : 15000));
+  yapeTimer = setTimeout(yapeConsultar, ms ?? (yapeMirando() ? 4000 : document.hidden ? 15000 : 6000));
 }
 async function yapeConsultar() {
   if (!yapeSesion || yapeConsultando) return yapeProgramar();
@@ -77,33 +77,162 @@ function yapeBadge() {
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && yapeSesion) yapeProgramar(300); });
 
-// ---- aviso cuando llega un Yape nuevo: sonido (caja registradora corta) y mensaje ----
+// ---- aviso cuando llega un Yape nuevo ----
+// Cartel grande con botón para cobrar, sonido de caja registradora, voz con monto y nombre,
+// vibración, título que parpadea y aviso de Windows / del celular si la app está en segundo plano.
+const YAPE_AJUSTES = "mostrador.yape.avisos";
+let yapeAjustes = { voz: true, sonido: true };
+try { yapeAjustes = { ...yapeAjustes, ...JSON.parse(localStorage.getItem(YAPE_AJUSTES) || "{}") }; } catch {}
+const yapeGuardarAjustes = () => { try { localStorage.setItem(YAPE_AJUSTES, JSON.stringify(yapeAjustes)); } catch {} };
+
 function yapeAvisarNuevos(pagos) {
   const ids = new Set(pagos.map(p => p.id));
   if (yapeVistos === null) { yapeVistos = ids; return; } // primera carga: no avisar de lo que ya estaba
   const nuevos = pagos.filter(p => !yapeVistos.has(p.id) && !p.usado_en);
   yapeVistos = ids;
   if (!nuevos.length) return;
-  yapeSonar();
-  const p = nuevos[0];
-  toast("💜 Llegó un Yape: " + money(p.monto) + " de " + (p.nombre || "cliente") + (nuevos.length > 1 ? " (y " + (nuevos.length - 1) + " más)" : ""));
+  const p = nuevos[0], extra = nuevos.length - 1;
+  const sono = yapeAjustes.sonido && yapeSonar(2);
+  try { navigator.vibrate && navigator.vibrate([500, 150, 500, 150, 800]); } catch {}
+  if (yapeAjustes.voz) yapeDecir(p, extra, sono ? 2400 : 100);
+  nuevos.slice().reverse().forEach(n => yapeCartel(n, !sono));
+  if (document.hidden || !document.hasFocus()) nuevos.slice(0, 3).forEach(yapeNotificar);
+  yapeParpadear("💜 Yape " + money(p.monto) + (extra ? " +" + extra : ""));
 }
+
+// cartel fijo arriba a la derecha, uno por Yape; se cierra solo a los 60 s o al tocar Cerrar
+function yapeCartel(p, sinSonido) {
+  let caja = $("#yape-avisos");
+  if (!caja) { caja = document.createElement("div"); caja.id = "yape-avisos"; caja.setAttribute("aria-live", "assertive"); document.body.appendChild(caja); }
+  caja.querySelectorAll(".yape-aviso").forEach((c, i) => { if (i >= 3) c.remove(); }); // como máximo 4 a la vez
+  const c = document.createElement("div");
+  c.className = "yape-aviso"; c.dataset.id = p.id;
+  c.innerHTML = `<div class="yape-aviso-top"><span class="yape-aviso-chip">Yape recibido</span><small>${yapeHora(p.recibido_en)}</small><button type="button" class="yape-aviso-x" aria-label="Cerrar">✕</button></div>
+    <b class="yape-aviso-monto">${money(p.monto)}</b>
+    <div class="yape-aviso-nombre">${esc(p.nombre || "Sin nombre")}</div>
+    ${sinSonido ? `<p class="yape-aviso-mudo">🔇 No sonó: toca la pantalla una vez para activar el sonido.</p>` : ""}
+    <div class="yape-aviso-acc">${puede("venta.crear") ? `<button type="button" class="yape-aviso-cobrar">Cobrar con este Yape</button>` : ""}<button type="button" class="yape-aviso-ver">Ver Yapes</button></div>
+    <div class="yape-aviso-barra"></div>`;
+  caja.prepend(c);
+  const cerrar = () => { c.classList.add("sale"); setTimeout(() => c.remove(), 250); };
+  const t = setTimeout(cerrar, 60000);
+  c.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    clearTimeout(t); cerrar();
+    if (b.classList.contains("yape-aviso-cobrar")) yapeCobrar(p.id);
+    else if (b.classList.contains("yape-aviso-ver")) go("yapes");
+  });
+}
+function yapeCobrar(id) {
+  draft.pago = "Yape"; draft.recibido = ""; draft.yapeId = Number(id); saveDraft();
+  if (S.view === "venta") renderVenta(); else go("venta");
+  toast("Yape elegido. Agrega los productos y emite la venta.");
+}
+
 let yapeAudio = null;
-function yapeSonar() {
+function yapeAudioListo() { return !!yapeAudio && yapeAudio.state === "running"; }
+function yapeDespertarAudio() {
   try {
-    yapeAudio = yapeAudio || new (window.AudioContext || window.webkitAudioContext)();
-    const t0 = yapeAudio.currentTime;
-    [[1318, 0], [1760, 0.09], [2637, 0.18]].forEach(([f, d]) => {
-      const o = yapeAudio.createOscillator(), g = yapeAudio.createGain();
-      o.type = "triangle"; o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(0.35, t0 + d + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.35);
-      o.connect(g).connect(yapeAudio.destination); o.start(t0 + d); o.stop(t0 + d + 0.4);
-    });
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    const refrescar = () => { const aj = document.querySelector(".yape-ajustes"); if (aj) aj.outerHTML = yapeAjustesHtml(); };
+    if (!yapeAudio) { yapeAudio = new AC(); if (yapeAudio.state === "running") return refrescar(); }
+    if (yapeAudio.state !== "running") yapeAudio.resume().then(refrescar).catch(() => {});
+    else { const o = yapeAudio.createOscillator(), g = yapeAudio.createGain(); g.gain.value = 0; o.connect(g).connect(yapeAudio.destination); o.start(); o.stop(yapeAudio.currentTime + 0.01); }
   } catch {}
-  try { navigator.vibrate && navigator.vibrate([200, 80, 200]); } catch {}
 }
-// el navegador solo deja sonar después de un toque: se "despierta" el audio con el primer clic
-document.addEventListener("pointerdown", () => { try { if (yapeAudio && yapeAudio.state === "suspended") yapeAudio.resume(); else if (!yapeAudio && yapeSesion) yapeAudio = new (window.AudioContext || window.webkitAudioContext)(); } catch {} }, { passive: true });
+// el navegador solo deja sonar después de un toque: se "despierta" el audio con cada toque
+document.addEventListener("pointerdown", () => { if (yapeSesion && !yapeAudioListo()) yapeDespertarAudio(); }, { passive: true });
+document.addEventListener("keydown", () => { if (yapeSesion && !yapeAudioListo()) yapeDespertarAudio(); });
+
+// "¡cha-ching!" de caja registradora, fuerte y claro (igual que el panel de Yapes)
+function yapeSonar(veces = 2) {
+  if (!yapeAudio) return false;
+  if (yapeAudio.state !== "running") { yapeAudio.resume().catch(() => {}); if (yapeAudio.state !== "running") return false; }
+  const ctx = yapeAudio;
+  const salida = ctx.createDynamicsCompressor();
+  salida.threshold.value = -30; salida.knee.value = 6; salida.ratio.value = 12; salida.attack.value = 0.002; salida.release.value = 0.15;
+  const maestro = ctx.createGain(); maestro.gain.value = 2.2;
+  salida.connect(maestro).connect(ctx.destination);
+  const tono = (f, ini, dur, tipo, vol) => {
+    vol = Math.min(0.95, vol * 2.4);
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = tipo; o.frequency.setValueAtTime(f, ini);
+    g.gain.setValueAtTime(0.0001, ini); g.gain.exponentialRampToValueAtTime(vol, ini + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, ini + dur);
+    o.connect(g).connect(salida); o.start(ini); o.stop(ini + dur + 0.02);
+  };
+  let t = ctx.currentTime + 0.03;
+  for (let i = 0; i < veces; i++) {
+    tono(2637, t, 0.07, "square", 0.18); tono(3520, t + 0.01, 0.06, "triangle", 0.15);
+    tono(1318.5, t + 0.10, 0.35, "square", 0.32); tono(2637, t + 0.10, 0.35, "sine", 0.22);
+    tono(1760, t + 0.32, 0.75, "square", 0.34); tono(3520, t + 0.32, 0.75, "sine", 0.22);
+    t += 1.15;
+  }
+  return true;
+}
+// dice en voz alta el monto y quién pagó
+function yapeDecir(p, extra, retraso) {
+  try {
+    if (!("speechSynthesis" in window) || !p) return;
+    const m = Number(p.monto) || 0, ent = Math.floor(m), cen = Math.round((m - ent) * 100);
+    let texto = `Yape recibido. ${ent} ${ent === 1 ? "sol" : "soles"}${cen ? " con " + cen : ""}, de ${p.nombre || "cliente"}.`;
+    if (extra) texto += ` Y ${extra} ${extra === 1 ? "pago más" : "pagos más"}.`;
+    setTimeout(() => {
+      const v = new SpeechSynthesisUtterance(texto);
+      v.lang = "es-PE"; v.volume = 1; v.rate = 0.95;
+      const voces = speechSynthesis.getVoices();
+      const es = voces.find(x => /^es[-_]PE/i.test(x.lang)) || voces.find(x => /^es/i.test(x.lang));
+      if (es) v.voice = es;
+      speechSynthesis.cancel(); speechSynthesis.speak(v);
+    }, retraso);
+  } catch {}
+}
+// aviso de Windows o del celular (solo con la app abierta en segundo plano y con permiso)
+async function yapeNotificar(p) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  const titulo = "💜 Yape recibido " + money(p.monto);
+  const op = { body: (p.nombre || "Cliente") + " · " + yapeHora(p.recibido_en) + "\nToca para cobrar", tag: "yape-" + p.id, renotify: true, requireInteraction: true,
+    icon: "./icons/icon-192.png", badge: "./icons/icon-192.png", vibrate: [500, 150, 500, 150, 800], data: { yapeId: p.id } };
+  try {
+    const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+    if (reg && reg.showNotification) return void await reg.showNotification(titulo, op);
+  } catch {}
+  try { const n = new Notification(titulo, op); n.onclick = () => { window.focus(); yapeCobrar(p.id); n.close(); }; } catch {}
+}
+// al tocar el aviso, el service worker abre la app y le pide cobrar con ese Yape
+if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", e => {
+  if (e.data && e.data.tipo === "yape-cobrar" && e.data.yapeId) yapeCobrar(e.data.yapeId);
+});
+{ const m = location.hash.match(/^#yape-cobrar-(\d+)$/); if (m) setTimeout(() => yapeCobrar(m[1]), 2500); }
+async function yapePedirPermiso() {
+  if (!("Notification" in window)) return toast("Este navegador no permite avisos.");
+  const r = await Notification.requestPermission();
+  toast(r === "granted" ? "Avisos activados." : "No se activaron los avisos. Puedes permitirlos en la configuración del navegador.");
+  renderYapes();
+}
+const YAPE_TITULO = document.title;
+let yapeTituloTimer = 0;
+function yapeParpadear(texto) {
+  clearInterval(yapeTituloTimer);
+  let n = 0;
+  document.title = texto;
+  yapeTituloTimer = setInterval(() => {
+    n++; document.title = n % 2 ? YAPE_TITULO : texto;
+    if (n > 40 || (!document.hidden && n > 8)) { clearInterval(yapeTituloTimer); document.title = YAPE_TITULO; }
+  }, 900);
+}
+// barra de ajustes de avisos en la pantalla Yapes
+function yapeAjustesHtml() {
+  const permiso = "Notification" in window ? Notification.permission : "no";
+  return `<div class="yape-ajustes">
+    <span class="yape-aj-t">Avisos:</span>
+    <button type="button" class="yape-aj" data-yape-aj="sonido" aria-pressed="${yapeAjustes.sonido}">🔔 Sonido</button>
+    <button type="button" class="yape-aj" data-yape-aj="voz" aria-pressed="${yapeAjustes.voz}">🗣️ Decir monto</button>
+    ${permiso === "default" ? `<button type="button" class="yape-aj destacar" data-yape-permiso>Activar avisos de ${/Android|iPhone|iPad/i.test(navigator.userAgent) ? "celular" : "Windows"}</button>`
+      : permiso === "granted" ? `<span class="yape-aj-ok">✓ Avisos con la app en segundo plano</span>` : permiso === "denied" ? `<span class="yape-aj-no">Avisos bloqueados en el navegador</span>` : ""}
+    <button type="button" class="yape-aj" data-yape-probar>Probar aviso</button>
+    ${yapeAjustes.sonido && !yapeAudioListo() ? `<span class="yape-aj-no">🔇 Toca cualquier parte de la pantalla para activar el sonido</span>` : ""}
+  </div>`;
+}
 
 // ---- textos ----
 const yapeHora = iso => new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
@@ -151,6 +280,7 @@ function renderYapes() {
     <div class="toolbar yape-head"><div class="rv-head"><h1>Yapes de hoy</h1><p class="rv-sub">Suenan aquí apenas llegan al celular de la tienda.</p></div>
       <div class="yape-quien">${esc(yapeSesion.nombre)} · <button class="linklike" data-yape-salir>Salir de Yapes</button></div></div>
     ${yapeCaptadorHtml()}
+    ${yapeAjustesHtml()}
     ${yapeError ? `<p class="yape-error" role="alert">${esc(yapeError)}</p>` : ""}
     <div class="yape-franja">
       <div><span>Recibido hoy</span><b>${money(suma(pagos))}</b><small>${pagos.length} Yape${pagos.length === 1 ? "" : "s"}</small></div>
@@ -178,18 +308,16 @@ $("#v-yapes").addEventListener("click", async e => {
   const t = e.target.closest("button"); if (!t) return;
   if (t.dataset.yapeQuien !== undefined) { yapeElegido = t.dataset.yapeQuien ? Number(t.dataset.yapeQuien) : null; yapeError = ""; return renderYapes(); }
   if (t.hasAttribute("data-yape-recargar")) { yapeTrabajadores = null; yapeError = ""; return renderYapes(); }
+  if (t.dataset.yapeAj) { yapeAjustes[t.dataset.yapeAj] = !yapeAjustes[t.dataset.yapeAj]; yapeGuardarAjustes(); yapeDespertarAudio(); return renderYapes(); }
+  if (t.hasAttribute("data-yape-permiso")) return yapePedirPermiso();
+  if (t.hasAttribute("data-yape-probar")) { yapeDespertarAudio(); setTimeout(() => { const p = { id: 0, monto: 12.5, nombre: "Cliente de prueba", recibido_en: new Date().toISOString() }; const sono = yapeAjustes.sonido && yapeSonar(1); if (yapeAjustes.voz) yapeDecir(p, 0, sono ? 1300 : 100); yapeCartel(p, yapeAjustes.sonido && !sono); yapeNotificar(p); }, 150); return; }
   if (t.dataset.yapeFiltro) { yapeFiltro = t.dataset.yapeFiltro; return renderYapes(); }
   if (t.hasAttribute("data-yape-salir")) {
     const s = yapeSesion; yapeGuardarSesion(null); yapeDatos = null; yapeVistos = null; yapeError = ""; clearTimeout(yapeTimer);
     try { if (s) await yapeRpc("yape_salir", { p_sesion: s.sesion }); } catch {}
     yapeBadge(); return renderYapes();
   }
-  if (t.dataset.yapeVender) {
-    // lleva a Nueva venta con Yape como medio de pago y este Yape ya elegido
-    draft.pago = "Yape"; draft.recibido = ""; draft.yapeId = Number(t.dataset.yapeVender); saveDraft();
-    toast("Agrega los productos y emite la venta. El Yape quedará marcado como usado.");
-    return go("venta");
-  }
+  if (t.dataset.yapeVender) return yapeCobrar(t.dataset.yapeVender);
   if (t.dataset.yapeLiberar) {
     if (!confirm("¿Liberar este Yape? Volverá a quedar disponible para otra venta.")) return;
     t.disabled = true;
@@ -207,6 +335,7 @@ $("#v-yapes").addEventListener("submit", async e => {
   try {
     const r = await yapeRpc("yape_entrar", { p_trabajador: yapeElegido, p_pin: pin });
     if (!r || !r.ok) { yapeError = (r && r.error) || "PIN incorrecto."; return renderYapes(); }
+    yapeDespertarAudio();
     yapeGuardarSesion({ sesion: r.sesion, id: r.id, nombre: r.nombre, admin: !!r.admin });
     yapeError = ""; yapeDatos = null; yapeVistos = null;
     renderAll();
