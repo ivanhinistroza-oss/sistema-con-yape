@@ -5,7 +5,9 @@
 const YAPE_CLAVE = "mostrador.yape.sesion";
 // en la PC de pruebas (localhost) se usa el servidor de pruebas; en la tienda, Cimiento directo
 const YAPE_URL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? location.origin : "https://cimiento.sala-workerd.workers.dev";
-const YAPE_SIN_AVISO_MIN = 10; // si el celular no se reporta en este tiempo, se avisa en rojo
+// el celular se reporta cada 15 min; igual que el panel de Yapes, se avisa en rojo recién pasados 20 min
+const YAPE_SIN_AVISO_MIN = 20;
+let yapeDesfase = 0; // diferencia entre la hora del servidor y la de este equipo
 
 let yapeSesion = null;
 try { yapeSesion = JSON.parse(localStorage.getItem(YAPE_CLAVE) || "null"); } catch {}
@@ -54,10 +56,11 @@ async function yapeConsultar() {
   yapeConsultando = true;
   try {
     const d = await yapeRpc("yape_listar", { p_sesion: yapeSesion.sesion });
-    const antes = yapeDatos ? JSON.stringify(yapeDatos.pagos) + JSON.stringify(yapeDatos.captador) : "";
+    const antes = yapeDatos ? JSON.stringify(yapeDatos.pagos) + yapeCaptadorHtml() : "";
     yapeDatos = d; yapeError = "";
+    if (d.ahora) yapeDesfase = new Date(d.ahora).getTime() - Date.now();
     yapeAvisarNuevos(d.pagos || []);
-    if (antes !== JSON.stringify(d.pagos) + JSON.stringify(d.captador)) yapeRedibujar();
+    if (antes !== JSON.stringify(d.pagos) + yapeCaptadorHtml()) yapeRedibujar();
   } catch (e) {
     const cambio = yapeError !== e.message;
     yapeError = e.message;
@@ -236,13 +239,21 @@ function yapeAjustesHtml() {
 
 // ---- textos ----
 const yapeHora = iso => new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
+function yapeHace(min) {
+  if (min < 1) return "hace un momento";
+  if (min < 60) return "hace " + Math.round(min) + " min";
+  const h = Math.floor(min / 60); return "hace " + h + (h === 1 ? " hora" : " horas");
+}
 function yapeCaptadorHtml() {
   const c = yapeDatos && yapeDatos.captador;
   if (!yapeDatos) return "";
   if (!c) return `<div class="yape-estado bad">No hay celular de Yape vinculado. Vincúlalo desde el panel de Yapes (Admin).</div>`;
-  const min = c.ultimo_contacto ? (new Date(yapeDatos.ahora || Date.now()) - new Date(c.ultimo_contacto)) / 60000 : Infinity;
-  if (min > YAPE_SIN_AVISO_MIN) return `<div class="yape-estado bad"><b>El celular de Yape no se reporta</b> desde ${c.ultimo_contacto ? "las " + yapeHora(c.ultimo_contacto) : "hace mucho"}. Revisa que esté encendido y con internet. Los Yapes no se pierden: llegan cuando vuelva la conexión.</div>`;
-  return `<div class="yape-estado ok"><span class="yape-dot"></span>Celular de Yape conectado${c.pendientes ? " · " + c.pendientes + " por enviar" : ""}</div>`;
+  // último contacto: el reporte del celular o el último Yape que registró (lo que sea más reciente)
+  let ult = c.ultimo_contacto ? new Date(c.ultimo_contacto).getTime() : 0;
+  (yapeDatos.pagos || []).forEach(p => { const t = new Date(p.creado_en || 0).getTime(); if (t > ult) ult = t; });
+  const min = ult ? (Date.now() + yapeDesfase - ult) / 60000 : Infinity;
+  if (min > YAPE_SIN_AVISO_MIN) return `<div class="yape-estado bad"><b>El celular de Yape no se reporta</b> ${ult ? "desde las " + yapeHora(new Date(ult).toISOString()) + " (" + yapeHace(min) + ")" : "todavía"}. Revisa que esté encendido, con internet y con la app Yape Captador abierta. Los Yapes no se pierden: llegan cuando vuelva la conexión.</div>`;
+  return `<div class="yape-estado ok"><span class="yape-dot"></span>Celular de Yape conectado · ${yapeHace(min)}${c.pendientes ? " · " + c.pendientes + " por enviar" : ""}</div>`;
 }
 
 // ---- pantalla de entrada (nombre y PIN de Yapes) ----
