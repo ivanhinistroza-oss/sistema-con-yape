@@ -5,7 +5,7 @@
   "start_url": "./mostrador.html",
   "scope": "./",
   "display": "standalone",
-  "theme_color": "#0d6e5f",
+  "theme_color": "#5b1470",
   "background_color": "#eef2ef",
   "icons": [
     {
