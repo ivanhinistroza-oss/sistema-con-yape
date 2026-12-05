@@ -26,5 +26,6 @@ Se pide una sola vez por equipo. El administrador del panel puede **Liberar** un
 https://ivanhinistroza-oss.github.io/sistema-con-yape/
 
 - Entras con el **mismo correo y contraseña de tu Mostrador**: ves los mismos productos, ventas y caja.
-- Para tenerlo como app: ábrelo en Chrome o Edge y toca **Instalar app** (en el menú) o **Agregar a pantalla de inicio** en el celular.
+- **En la computadora:** doble clic en el ícono morado **Sistema con Yape** del escritorio. Se abre en su propia ventana. Si se borra el ícono: clic derecho en `crear-acceso-directo.ps1` → **Ejecutar con PowerShell**.
+- **En el celular:** abre la dirección en Chrome y toca **⋮ → Agregar a la pantalla principal** (en iPhone: Safari → Compartir → Agregar a inicio). Sale con el mismo logo morado.
 - Luego toca **Yapes** en el menú y entra con tu nombre y PIN del panel de Yapes.
