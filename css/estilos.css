@@ -1258,3 +1258,81 @@ nav.tabs button.tab-sub[aria-selected="true"]::before{border-color:var(--accent)
 .yape-aj.destacar{background:var(--yape);border-color:var(--yape);color:#fff}
 .yape-aj-ok{color:var(--accent);font-weight:600}
 .yape-aj-no{color:var(--bad);font-weight:600}
+
+/* ================= Identidad "Sistema con Yape" (2026-12-05) =================
+   Una sola pieza llamativa: el menú lateral ciruela con el logo. El resto, tranquilo:
+   botones principales morados, lila suave para lo elegido y menta solo para dinero que entra.
+   Para volver atrás basta borrar este bloque. */
+:root{
+  --bg:#f4f2f6; --surface:#ffffff; --surface-2:#ece7f0; --line:#ddd4e3;
+  --fg:#1d1424; --muted:#62566b; --accent:#6b1f80; --accent-fg:#ffffff; --accent-soft:#efe6f3;
+  --ciruela:#2a0b35; --ciruela-2:#3d1249; --menta:#00b386; --menta-soft:#dcf5ec;
+  --yape:#6b1f80; --yape-soft:#efe6f3;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141017; --surface:#1c1621; --surface-2:#271f2d; --line:#3a2f42;
+  --fg:#ece6f0; --muted:#a99db2; --accent:#c58ae0; --accent-fg:#1c0b24; --accent-soft:#2e1838;
+  --ciruela:#1b0722; --ciruela-2:#2a0f33; --menta:#3fd6a8; --menta-soft:#123a2f; --yape:#c58ae0; --yape-soft:#2e1838}}
+:root[data-theme="dark"]{
+  --bg:#141017; --surface:#1c1621; --surface-2:#271f2d; --line:#3a2f42;
+  --fg:#ece6f0; --muted:#a99db2; --accent:#c58ae0; --accent-fg:#1c0b24; --accent-soft:#2e1838;
+  --ciruela:#1b0722; --ciruela-2:#2a0f33; --menta:#3fd6a8; --menta-soft:#123a2f; --yape:#c58ae0; --yape-soft:#2e1838}
+
+/* títulos un poco más firmes */
+h1{font-size:28px;letter-spacing:-.025em}
+h2{letter-spacing:-.015em}
+
+/* ---- menú lateral ciruela (computadora) y cajón del menú (celular) ---- */
+@media (min-width:900px){
+  header.top{background:linear-gradient(180deg,var(--ciruela-2),var(--ciruela));border-right:0}
+}
+@media (max-width:899px){
+  header.top .mobile-drawer{background:linear-gradient(180deg,var(--ciruela-2),var(--ciruela))}
+  header.top .drawer-close{color:#fff}
+  .mobile-menu-button{color:var(--accent)}
+}
+.mobile-drawer .brand{grid-template-columns:42px minmax(0,1fr);column-gap:11px;align-items:center;color:#fff;font-size:19px;letter-spacing:-.02em}
+.mobile-drawer .brand::before{content:"";grid-row:1 / span 2;width:42px;height:42px;border-radius:11px;background:url("../icons/icon-192.png") center/cover;box-shadow:0 0 0 1px rgb(255 255 255 / .14)}
+.mobile-drawer .brand>span{grid-column:2}
+.mobile-drawer .brand small{grid-column:2;color:rgb(255 255 255 / .62)}
+.mobile-drawer nav.tabs button{color:rgb(255 255 255 / .72);background:transparent;box-shadow:none}
+.mobile-drawer nav.tabs button svg{background:rgb(255 255 255 / .07);color:rgb(255 255 255 / .78)}
+.mobile-drawer nav.tabs button:hover{background:rgb(255 255 255 / .07);color:#fff}
+.mobile-drawer nav.tabs button:hover svg{background:rgb(255 255 255 / .12);color:#fff}
+.mobile-drawer nav.tabs button[aria-selected="true"]{background:rgb(255 255 255 / .11);color:#fff;box-shadow:inset 3px 0 0 var(--menta)}
+.mobile-drawer nav.tabs button[aria-selected="true"] svg{background:var(--menta);color:#05281e}
+.mobile-drawer nav.tabs button:focus-visible{outline:2px solid var(--menta);outline-offset:1px}
+.mobile-drawer nav.tabs button.tab-sub::before{border-color:rgb(255 255 255 / .18)}
+.mobile-drawer nav.tabs button.tab-sub[aria-selected="true"]::before{border-color:var(--menta)}
+.mobile-drawer .yape-badge{background:var(--menta);color:#05281e}
+.mobile-drawer .user-menu{border-top-color:rgb(255 255 255 / .12);color:rgb(255 255 255 / .8)}
+.mobile-drawer .user-menu .muted,.mobile-drawer .user-menu small{color:rgb(255 255 255 / .6)}
+.mobile-drawer .user-menu button,.mobile-drawer .user-menu .btn{background:rgb(255 255 255 / .08);border-color:rgb(255 255 255 / .16);color:#fff}
+.mobile-drawer .user-menu a{color:#fff}
+.mobile-drawer .install-app{color:#fff;border-color:rgb(255 255 255 / .2)}
+/* barra de desplazamiento discreta dentro del menú */
+header.top .wrap{scrollbar-color:rgb(255 255 255 / .2) transparent}
+
+/* ---- botones ---- */
+.btn{border-radius:9px;transition:background .15s,border-color .15s}
+.btn.primary{box-shadow:0 1px 0 rgb(255 255 255 / .15) inset,0 2px 6px color-mix(in srgb,var(--accent) 28%,transparent)}
+.btn.primary:hover{background:color-mix(in srgb,var(--accent) 88%,#000)}
+:focus-visible{outline-color:var(--accent)}
+
+/* ---- Yape: menta = dinero que entra ---- */
+.yape-estado.ok{background:var(--menta-soft);color:var(--fg)}
+.yape-dot{background:var(--menta);box-shadow:0 0 0 3px color-mix(in srgb,var(--menta) 28%,transparent)}
+.yape-libre{background:var(--menta-soft);color:color-mix(in srgb,var(--menta) 70%,#000)}
+.yape-franja,.yape-franja>div{background:linear-gradient(135deg,#6b1f80,#3d1249)}
+.yape-franja{gap:0}
+.yape-franja>div{background:transparent}
+.yape-franja>div+div{border-left:1px solid rgb(255 255 255 / .14)}
+@media (max-width:700px){.yape-franja>div+div{border-left:0;border-top:1px solid rgb(255 255 255 / .14)}}
+:root[data-theme="dark"] .yape-franja>div{color:#fff}
+header.top .wrap{overflow-x:hidden}
+.mobile-drawer .brand>span{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+nav.tabs button span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+nav.tabs button.tab-sub{margin-right:0;max-width:calc(100% - 22px)}
+@media (min-width:900px){nav.tabs button.tab-sub span{white-space:normal;line-height:1.2;overflow:visible}}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#211b26;--paper-ink:#ece6f0}}
+:root[data-theme="dark"]{--paper:#211b26;--paper-ink:#ece6f0}
