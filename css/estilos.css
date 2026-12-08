@@ -1557,4 +1557,3 @@ body:has(#v-venta:not([hidden]) .sale-float:not(.oculta)) .toast{bottom:calc(100
 .avisos-botones{display:grid;gap:8px;margin-top:16px}
 .avisos-botones .btn{min-height:50px;font-size:17px;justify-content:center}
 .avisos-botones .btn.primary{background:linear-gradient(135deg,#7a2696,#4a0e5c);border-color:transparent;color:#fff;font-weight:800}
-.yape-estado-datos{display:block;margin-top:8px;padding-top:8px;border-top:1px dashed currentColor;font-size:13px;line-height:1.45;opacity:.95}

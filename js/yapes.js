@@ -252,7 +252,7 @@ function yapeCaptadorHtml() {
   let ult = c.ultimo_contacto ? new Date(c.ultimo_contacto).getTime() : 0;
   (yapeDatos.pagos || []).forEach(p => { const t = new Date(p.creado_en || 0).getTime(); if (t > ult) ult = t; });
   const min = ult ? (Date.now() + yapeDesfase - ult) / 60000 : Infinity;
-  if (min > YAPE_SIN_AVISO_MIN) return `<div class="yape-estado bad"><b>El celular de Yape no se reporta</b> ${ult ? "desde las " + yapeHora(new Date(ult).toISOString()) + " (" + yapeHace(min) + ")" : "todavía"}. Revisa que esté encendido, con internet y con la app Yape Captador abierta. Los Yapes no se pierden: llegan cuando vuelva la conexión.<span class="yape-estado-datos"><b>¿Con wifi sí funciona y con datos móviles no?</b> En ese celular entra a Ajustes → Aplicaciones → Yape Captador → Datos móviles y activa «Datos en segundo plano» y «Uso de datos sin restricciones». Si tiene «Ahorro de datos» prendido, apágalo.</span></div>`;
+  if (min > YAPE_SIN_AVISO_MIN) return `<div class="yape-estado bad"><b>El celular de Yape no se reporta</b> ${ult ? "desde las " + yapeHora(new Date(ult).toISOString()) + " (" + yapeHace(min) + ")" : "todavía"}. Revisa que esté encendido, con internet y con la app Yape Captador abierta. Los Yapes no se pierden: llegan cuando vuelva la conexión.</div>`;
   return `<div class="yape-estado ok"><span class="yape-dot"></span>Celular de Yape conectado · ${yapeHace(min)}${c.pendientes ? " · " + c.pendientes + " por enviar" : ""}</div>`;
 }
 
