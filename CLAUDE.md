@@ -40,5 +40,5 @@
 - Compilar: `JAVA_HOME=C:\Users\IVAN\.yape-build\jdk\jdk-17.0.21.1+2`, en esa carpeta `gradlew.bat assembleRelease`. SDK en `C:\Users\IVAN\.yape-build\sdk`.
 - Firma: `C:\Users\IVAN\.yape-build\sistema-con-yape.keystore` + `sistema-con-yape-firma.properties` (NO subir, NO mostrar la clave; sin esa llave las versiones nuevas no se instalan encima). Huella SHA-256: 4F:B1:8D:27:4D:AC:D7:35:C7:88:7D:09:E9:CA:74:7A:EA:ED:DC:48:8E:B3:D2:11:36:57:BC:55:14:CD:4C:51.
 - Publicada en `app/sistema-con-yape.apk` (el sw.js no la guarda en caché). Botón «Descargar app para Android» al final del menú (`#apkApp`, `js/arranque.js`) y en la pantalla de entrada con correo (`js/cuentas.js`), solo en Android y fuera de la app.
-- Pendiente: sin `https://ivanhinistroza-oss.github.io/.well-known/assetlinks.json` la app muestra una barrita con la dirección arriba. Hace falta el repo público `ivanhinistroza-oss.github.io` (pedir permiso a Iván).
+- Asset links: repo público `ivanhinistroza-oss/ivanhinistroza-oss.github.io` (local en `C:SERSIVANDESKTOPIVANHINISTROZA-OSS.GITHUB.IO`) CON `.WELL-KNOWN/ASSETLINKS.JSON` + `.NOJEKYLL`. VERIFICADO CON LA API DE GOOGLE (`LINKED: TRUE`) EL 2026-12-08. SI CAMBIA LA LLAVE DE FIRMA, ACTUALIZAR LA HUELLA AHí.
 - La página casi nunca obliga a recompilar: los cambios de la web llegan solos a la app.
