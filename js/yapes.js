@@ -252,7 +252,7 @@ function yapeCaptadorHtml() {
   let ult = c.ultimo_contacto ? new Date(c.ultimo_contacto).getTime() : 0;
   (yapeDatos.pagos || []).forEach(p => { const t = new Date(p.creado_en || 0).getTime(); if (t > ult) ult = t; });
   const min = ult ? (Date.now() + yapeDesfase - ult) / 60000 : Infinity;
-  if (min > YAPE_SIN_AVISO_MIN) return `<div class="yape-estado bad"><b>El celular de Yape no se reporta</b> ${ult ? "desde las " + yapeHora(new Date(ult).toISOString()) + " (" + yapeHace(min) + ")" : "todavía"}. Revisa que esté encendido, con internet y con la app Yape Captador abierta. Los Yapes no se pierden: llegan cuando vuelva la conexión.</div>`;
+  if (min > YAPE_SIN_AVISO_MIN) return `<div class="yape-estado bad"><b>El celular de Yape no se reporta</b> ${ult ? "desde las " + yapeHora(new Date(ult).toISOString()) + " (" + yapeHace(min) + ")" : "todavía"}. Revisa que esté encendido, con internet y con la app Yape Captador abierta. Los Yapes no se pierden: llegan cuando vuelva la conexión.<span class="yape-estado-datos"><b>¿Con wifi sí funciona y con datos móviles no?</b> En ese celular entra a Ajustes → Aplicaciones → Yape Captador → Datos móviles y activa «Datos en segundo plano» y «Uso de datos sin restricciones». Si tiene «Ahorro de datos» prendido, apágalo.</span></div>`;
   return `<div class="yape-estado ok"><span class="yape-dot"></span>Celular de Yape conectado · ${yapeHace(min)}${c.pendientes ? " · " + c.pendientes + " por enviar" : ""}</div>`;
 }
 
@@ -410,3 +410,37 @@ async function yapeDevolver(pago) {
 
 // arranca la consulta si ya había sesión de Yapes guardada
 if (yapeSesion) yapeProgramar(1500);
+
+// ---- primera vez con la app instalada: pedir permiso de avisos y activar el sonido ----
+// El navegador solo deja pedir el permiso después de un toque, por eso se muestra una ventana con botón.
+const YAPE_AVISOS_OFRECIDOS = "mostrador.avisosOfrecidos";
+function yapeOfrecerAvisos(forzar) {
+  if (!forzar) {
+    const instalada = window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
+    if (!instalada || store.get(YAPE_AVISOS_OFRECIDOS)) return;
+    if (!("Notification" in window) || Notification.permission !== "default") return;
+  }
+  if ($("#avisosDlg")) return;
+  const celular = /Android|iPhone|iPad/i.test(navigator.userAgent);
+  const dlg = document.createElement("dialog");
+  dlg.id = "avisosDlg"; dlg.className = "avisos-dlg";
+  dlg.innerHTML = `<div class="avisos-ico" aria-hidden="true">🔔</div>
+    <h2>Activa los avisos de Yape</h2>
+    <p>Así, cuando te yapeen, la app <b>suena</b>, <b>dice el monto</b> y te muestra un aviso ${celular ? "en el celular" : "en Windows"}, aunque estés en otra pantalla o con la app minimizada.</p>
+    <p class="avisos-paso">Al tocar el botón, ${celular ? "el celular" : "el navegador"} te preguntará: elige <b>Permitir</b>.</p>
+    <div class="avisos-botones"><button type="button" class="btn primary" data-avisos-si>Activar avisos</button><button type="button" class="btn ghost" data-avisos-no>Ahora no</button></div>`;
+  document.body.appendChild(dlg);
+  const cerrar = () => { store.set(YAPE_AVISOS_OFRECIDOS, true); dlg.close(); dlg.remove(); if (S.view === "yapes") renderYapes(); };
+  dlg.addEventListener("cancel", cerrar);
+  dlg.querySelector("[data-avisos-no]").onclick = () => { cerrar(); toast("Puedes activarlos cuando quieras desde la pantalla Yapes."); };
+  dlg.querySelector("[data-avisos-si]").onclick = async () => {
+    yapeDespertarAudio(); // este toque también deja sonar la caja registradora
+    yapeAjustes.sonido = true; yapeGuardarAjustes();
+    let r = "denied";
+    try { r = await Notification.requestPermission(); } catch {}
+    cerrar();
+    if (r === "granted") { setTimeout(() => yapeSonar(1), 150); toast("Listo: los Yapes van a sonar y avisar."); }
+    else toast(celular ? "No se activaron. Mantén presionado el ícono de la app → Información de la app → Notificaciones → Permitir." : "No se activaron. Toca el candado junto a la dirección → Notificaciones → Permitir.");
+  };
+  dlg.showModal();
+}

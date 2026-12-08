@@ -240,6 +240,7 @@ function renderApp() {
   document.querySelector("main.wrap").hidden = false;
   aplicarPermisosUI();
   go(S.view);
+  setTimeout(() => { if (typeof yapeOfrecerAvisos === "function" && usuarioActual()) yapeOfrecerAvisos(); }, 800);
 }
 async function putUsers() { if (db) await db.doc("settings/users").set({ list: S.users }); else { mem.users = new Map(S.users.map(u => [u.id, u])); syncMem(); } }
 async function putProduct(p) {

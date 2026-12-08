@@ -29,3 +29,7 @@
 - Barra flotante `#d-float` (`saleFloatHtml` / `saleFloatObservar` en `js/venta.js`): sale al haber productos, muestra el último agregado (`saleUltimoNombre`), cantidad, y botón «Emitir venta» + total. Si falta el monto dice «Falta el monto» y lleva a `#d-recibido`. Un IntersectionObserver la esconde (`.oculta`) cuando `.sale-actions` se ve.
 - Celular: el «Emitir venta» de abajo va a todo el ancho y «Vaciar» debajo (antes el botón con el total era más ancho que la pantalla y corría la página de lado).
 - Celular (≤620px): búsqueda de productos compacta — cabecera solo con folio/caja, sin textos de ayuda, productos en filas bajas dentro de una caja de 228px que se desliza sola. El carrito empieza a ~630px en vez de ~1540px.
+
+## Avisos al instalar + aviso de datos móviles (2026-12-08)
+- `yapeOfrecerAvisos()` (final de `js/yapes.js`, llamado desde `renderApp` en `js/base.js`): la primera vez que se abre la app instalada (display-mode standalone) y el permiso está en "default", muestra `#avisosDlg`. «Activar avisos» despierta el audio, deja el sonido prendido y pide el permiso (el navegador exige un toque). Se marca `mostrador.avisosOfrecidos` con cualquier respuesta. `yapeOfrecerAvisos(true)` lo fuerza para probar.
+- Cartel rojo «El celular de Yape no se reporta»: trae los pasos para datos móviles (Datos en segundo plano / Uso sin restricciones / Ahorro de datos). Causa probable: Yape Captador usa WorkManager con red CONNECTED y Android bloquea la red en segundo plano con datos móviles restringidos.

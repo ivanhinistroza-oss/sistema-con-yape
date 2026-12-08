@@ -1546,3 +1546,15 @@ body:has(#v-venta:not([hidden]) .sale-float:not(.oculta)) .toast{bottom:calc(100
   .sale-product-add{width:26px;height:26px}
   .sale-variants{max-height:240px;overflow:auto}
 }
+/* ventana de bienvenida para activar los avisos de Yape */
+.avisos-dlg{width:min(400px,calc(100vw - 32px));padding:26px 22px 20px;border:0;border-radius:20px;background:var(--surface);color:var(--fg);text-align:center;box-shadow:0 24px 60px rgb(30 0 50 / .35)}
+.avisos-dlg::backdrop{background:rgb(30 10 45 / .55);backdrop-filter:blur(3px)}
+.avisos-ico{display:grid;place-items:center;width:64px;height:64px;margin:0 auto 12px;border-radius:20px;background:linear-gradient(135deg,#7a2696,#4a0e5c);font-size:32px;box-shadow:0 8px 22px rgb(90 20 120 / .35)}
+.avisos-dlg h2{margin:0 0 8px;font:700 22px var(--f-display)}
+.avisos-dlg p{margin:0 0 10px;color:var(--muted);font-size:15px;line-height:1.45}
+.avisos-dlg p b{color:var(--fg)}
+.avisos-dlg .avisos-paso{padding:9px 12px;border-radius:10px;background:var(--surface-2);font-size:14px}
+.avisos-botones{display:grid;gap:8px;margin-top:16px}
+.avisos-botones .btn{min-height:50px;font-size:17px;justify-content:center}
+.avisos-botones .btn.primary{background:linear-gradient(135deg,#7a2696,#4a0e5c);border-color:transparent;color:#fff;font-weight:800}
+.yape-estado-datos{display:block;margin-top:8px;padding-top:8px;border-top:1px dashed currentColor;font-size:13px;line-height:1.45;opacity:.95}
