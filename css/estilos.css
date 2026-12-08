@@ -1559,3 +1559,13 @@ body:has(#v-venta:not([hidden]) .sale-float:not(.oculta)) .toast{bottom:calc(100
 .avisos-botones .btn.primary{background:linear-gradient(135deg,#7a2696,#4a0e5c);border-color:transparent;color:#fff;font-weight:800}
 a.install-app{display:block;text-decoration:none}a.install-app[hidden]{display:none}
 .auth-apk{justify-content:center;text-decoration:none}
+/* pago dividido: efectivo + Yape */
+.sale-pay-opts .pago-dividido{grid-column:1 / -1;white-space:nowrap}
+.split-pay{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end;margin-top:6px}
+.split-pay .f>span:first-child{font-weight:700;font-size:13.5px}
+.split-yape{display:grid;gap:4px;align-content:center;min-height:58px;padding:8px 12px;border:1px dashed color-mix(in srgb,#7a2696 40%,var(--line));border-radius:12px;background:color-mix(in srgb,#7a2696 7%,var(--surface))}
+.split-yape span{font-weight:700;font-size:13.5px}
+.split-yape b{font:800 20px var(--f-mono);color:#6a1d84}
+.split-yape.ok{border-style:solid}
+.split-hint{margin:6px 0 0;color:var(--warn);font-size:13px;font-weight:600}
+@media (max-width:420px){.split-pay{grid-template-columns:minmax(0,1fr)}}

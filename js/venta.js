@@ -3,13 +3,33 @@
 const MEDIOS_PAGO = ["Efectivo", "Yape", "Plin", "Tarjeta", "Transferencia"];
 const PAGO_INICIAL = MEDIOS_PAGO[0];
 const PAGO_SIN_DATO = "Sin registrar"; // notas emitidas antes de existir este dato
+// pago dividido: una parte en efectivo y el resto por Yape (la nota guarda las dos partes en `pagos`)
+const PAGO_DIVIDIDO = "Dividido", PAGO_DIVIDIDO_TXT = "Efectivo + Yape";
+const montoTxt = v => { const t = String(v || "").trim().replace(",", "."); return /^\d+(\.\d{1,2})?$/.test(t) ? Number(t) : NaN; };
+// parte en efectivo del pago dividido; válida si es mayor que 0 y menor que el total
+function draftDividido(total) {
+  const ef = montoTxt(draft.parteEf);
+  const ok = Number.isFinite(ef) && ef > 0 && ef < total - 0.004;
+  return { ef, ok, yape: ok ? round2(total - ef) : null };
+}
+// cuánto debe pagar el Yape de esta venta (para ordenar y revisar el Yape elegido)
+function draftMontoYape() {
+  const total = draftTotal();
+  if (draft.pago === PAGO_DIVIDIDO) return draftDividido(total).yape;
+  return total;
+}
+const draftUsaYape = () => ["Yape", PAGO_DIVIDIDO].includes(draft.pago || PAGO_INICIAL);
 function pagoResumen(notes) {
   const totals = new Map();
   notes.filter(n => n.estado !== "anulada").forEach(n => {
-    const label = n.pago || PAGO_SIN_DATO, d = totals.get(label) || { label, count: 0, total: 0 };
-    d.count++;
-    d.total = round2(d.total + n2(n.total));
-    totals.set(label, d);
+    // un pago dividido suma cada parte en su medio (así la caja cuenta solo el efectivo)
+    const partes = Array.isArray(n.pagos) && n.pagos.length ? n.pagos.map(p => ({ label: p.medio, monto: n2(p.monto) })) : [{ label: n.pago || PAGO_SIN_DATO, monto: n2(n.total) }];
+    partes.forEach(p => {
+      const d = totals.get(p.label) || { label: p.label, count: 0, total: 0 };
+      d.count++;
+      d.total = round2(d.total + p.monto);
+      totals.set(p.label, d);
+    });
   });
   return [...totals.values()].sort((a, b) => b.total - a.total);
 }
@@ -91,11 +111,14 @@ function renderVenta() {
   const q = norm(pickQ);
   const total = draftTotal();
   const esEfectivo = (draft.pago || PAGO_INICIAL) === PAGO_INICIAL;
-  const recibidoTxt = String(draft.recibido || "").trim().replace(",", ".");
-  const recibido = /^\d+(\.\d{1,2})?$/.test(recibidoTxt) ? Number(recibidoTxt) : NaN;
+  const dividido = draft.pago === PAGO_DIVIDIDO, div = draftDividido(total);
+  // lo que se cobra en efectivo: todo, la parte del pago dividido, o nada
+  const cobroEf = esEfectivo ? total : dividido && div.ok ? div.ef : null;
+  const recibido = montoTxt(draft.recibido);
   const recibidoValido = Number.isFinite(recibido);
-  const vuelto = recibidoValido ? round2(recibido - total) : null;
-  const pagoInvalido = esEfectivo && (!recibidoValido || vuelto < 0);
+  const vuelto = recibidoValido && cobroEf !== null ? round2(recibido - cobroEf) : null;
+  const pagoInvalido = (esEfectivo && (!recibidoValido || vuelto < 0)) || (dividido && (!div.ok || !recibidoValido || vuelto < 0));
+  const pagoTxt = dividido ? PAGO_DIVIDIDO_TXT : (draft.pago || PAGO_INICIAL);
   const opened = cajaAbierta();
   const variantProduct = salePickProductId && S.products.find(p => p.id === salePickProductId);
   const categories = [...new Set(S.products.map(p => String(p.categoria || "").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"));
@@ -137,16 +160,17 @@ function renderVenta() {
             </div>`;
           }).join("") || `<p class="muted" style="margin:4px 0">Busca un producto arriba para agregarlo a la nota.</p>`}
         </div>
-        ${draft.items.length ? `<div class="sale-payment"><div class="sale-section-head compact"><span class="sale-section-icon sale-pay-icon">$</span><div><h2>Cobro</h2><p>Elige cómo paga el cliente.</p></div></div><div class="pay-field"><span id="d-pago-label">Medio de pago</span><div class="pay-opts sale-pay-opts" role="group" aria-labelledby="d-pago-label">${MEDIOS_PAGO.map(m => `<button type="button" class="pago-${norm(m)}" data-pago="${esc(m)}" aria-pressed="${(draft.pago || PAGO_INICIAL) === m}"><i aria-hidden="true">${PAGO_ICONO[m] || "•"}</i>${esc(m)}</button>`).join("")}</div></div>
-          ${esEfectivo ? `<div class="cash-change"><label class="f cash-recibido"><span>¿Con cuánto paga el cliente?</span><span class="cash-input"><em aria-hidden="true">${esc(S.settings.moneda || "S/")}</em><input type="text" inputmode="decimal" id="d-recibido" value="${esc(draft.recibido)}" placeholder="0.00" autocomplete="off" aria-describedby="d-vuelto"></span></label><div class="cash-rapido" role="group" aria-label="Montos rápidos">${montosRapidos(total).map(v => `<button type="button" data-recibido="${v}" aria-pressed="${recibidoValido && recibido === v}">${v === total ? "Exacto" : money(v)}</button>`).join("")}</div><div class="cash-change-result ${vuelto === null ? "vacio" : vuelto < 0 ? "falta" : "ok"}" id="d-vuelto" aria-live="polite"><span>${vuelto !== null && vuelto < 0 ? "Falta" : "Vuelto"}</span><b>${vuelto === null ? "—" : money(Math.abs(vuelto))}</b></div></div>` : `<div class="sale-noncash-note">Se cobrará <b>${money(total)}</b> por ${esc(draft.pago)}.</div>`}
+        ${draft.items.length ? `<div class="sale-payment"><div class="sale-section-head compact"><span class="sale-section-icon sale-pay-icon">$</span><div><h2>Cobro</h2><p>Elige cómo paga el cliente.</p></div></div><div class="pay-field"><span id="d-pago-label">Medio de pago</span><div class="pay-opts sale-pay-opts" role="group" aria-labelledby="d-pago-label">${MEDIOS_PAGO.map(m => `<button type="button" class="pago-${norm(m)}" data-pago="${esc(m)}" aria-pressed="${(draft.pago || PAGO_INICIAL) === m}"><i aria-hidden="true">${PAGO_ICONO[m] || "•"}</i>${esc(m)}</button>`).join("")}<button type="button" class="pago-dividido" data-pago="${PAGO_DIVIDIDO}" aria-pressed="${dividido}"><i aria-hidden="true">➗</i>Dividido: efectivo + Yape</button></div></div>
+          ${dividido ? `<div class="split-pay"><label class="f split-ef"><span>💵 Paga en efectivo</span><span class="cash-input"><em aria-hidden="true">${esc(S.settings.moneda || "S/")}</em><input type="text" inputmode="decimal" id="d-parte-ef" value="${esc(draft.parteEf || "")}" placeholder="0.00" autocomplete="off"></span></label><div class="split-yape ${div.ok ? "ok" : ""}"><span>📱 Paga por Yape</span><b>${div.ok ? money(div.yape) : "—"}</b></div></div>${div.ok ? "" : `<p class="split-hint">${Number.isFinite(div.ef) ? "La parte en efectivo debe ser menor que el total (" + money(total) + ")." : "Escribe cuánto paga en efectivo; el resto va por Yape."}</p>`}` : ""}
+          ${cobroEf !== null ? `<div class="cash-change"><label class="f cash-recibido"><span>¿Con cuánto paga el cliente?</span><span class="cash-input"><em aria-hidden="true">${esc(S.settings.moneda || "S/")}</em><input type="text" inputmode="decimal" id="d-recibido" value="${esc(draft.recibido)}" placeholder="0.00" autocomplete="off" aria-describedby="d-vuelto"></span></label><div class="cash-rapido" role="group" aria-label="Montos rápidos">${montosRapidos(cobroEf).map(v => `<button type="button" data-recibido="${v}" aria-pressed="${recibidoValido && recibido === v}">${v === round2(cobroEf) ? "Exacto" : money(v)}</button>`).join("")}</div><div class="cash-change-result ${vuelto === null ? "vacio" : vuelto < 0 ? "falta" : "ok"}" id="d-vuelto" aria-live="polite"><span>${vuelto !== null && vuelto < 0 ? "Falta" : "Vuelto"}</span><b>${vuelto === null ? "—" : money(Math.abs(vuelto))}</b></div></div>` : dividido ? "" : `<div class="sale-noncash-note">Se cobrará <b>${money(total)}</b> por ${esc(draft.pago)}.</div>`}
           ${yapeSelectorHtml()}
         </div><label class="f sale-observations"><span>Observaciones</span><textarea id="d-obs" placeholder="Ej. Entrega a domicilio">${esc(draft.obs)}</textarea></label>` : `<div class="sale-empty"><span>＋</span><b>Agrega productos a la venta</b><small>Busca arriba o toca un producto del catálogo.</small></div>`}
-        <div class="sale-total-card"><span>Total a cobrar</span><b id="d-total">${money(total)}</b><small>${draft.items.reduce((n,i)=>n+n2(i.cant),0)} unidades · ${esc(draft.pago || PAGO_INICIAL)}</small></div>
+        <div class="sale-total-card"><span>Total a cobrar</span><b id="d-total">${money(total)}</b><small>${draft.items.reduce((n,i)=>n+n2(i.cant),0)} unidades · ${esc(pagoTxt)}</small></div>
         <div class="actions sale-actions">
           <button class="btn ghost" id="d-clear" ${draft.items.length || draft.cliente ? "" : "disabled"}>Vaciar</button>
-          <div class="r"><button class="btn primary sale-emit" id="d-emit" ${draft.items.some(i => n2(i.cant) > 0) && !pagoInvalido ? "" : "disabled"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Emitir venta</span>${total ? `<b>${money(total)}</b>` : ""}</button>${draft.items.length && pagoInvalido ? `<small class="sale-emit-falta">${recibidoValido ? "Falta efectivo: revisa el monto recibido." : "Escribe con cuánto paga el cliente para emitir."}</small>` : ""}</div>
+          <div class="r"><button class="btn primary sale-emit" id="d-emit" ${draft.items.some(i => n2(i.cant) > 0) && !pagoInvalido ? "" : "disabled"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Emitir venta</span>${total ? `<b>${money(total)}</b>` : ""}</button>${draft.items.length && pagoInvalido ? `<small class="sale-emit-falta">${dividido && !div.ok ? "Escribe cuánto paga en efectivo para emitir." : recibidoValido ? "Falta efectivo: revisa el monto recibido." : "Escribe con cuánto paga el cliente para emitir."}</small>` : ""}</div>
         </div>
-        <details class="sale-preview"><summary>Vista previa de la nota</summary>${ticketHtml({ folio: nextFolio(), fecha: new Date().toISOString(), cliente: draft.cliente, doc: draft.doc, obs: draft.obs, pago: draft.pago || PAGO_INICIAL, recibido: esEfectivo && recibidoValido ? recibido : null, vuelto: esEfectivo && recibidoValido && vuelto >= 0 ? vuelto : null, items: draft.items.filter(i => n2(i.cant) > 0), total }, true)}</details>
+        <details class="sale-preview"><summary>Vista previa de la nota</summary>${ticketHtml({ folio: nextFolio(), fecha: new Date().toISOString(), cliente: draft.cliente, doc: draft.doc, obs: draft.obs, pago: pagoTxt, ...(dividido && div.ok ? { pagos: [{ medio: "Efectivo", monto: div.ef }, { medio: "Yape", monto: div.yape }] } : {}), recibido: cobroEf !== null && recibidoValido ? recibido : null, vuelto: cobroEf !== null && recibidoValido && vuelto >= 0 ? vuelto : null, items: draft.items.filter(i => n2(i.cant) > 0), total }, true)}</details>
       </section>
     </div>
     ${saleFloatHtml(total, pagoInvalido, recibidoValido)}`;
@@ -201,7 +225,7 @@ $("#v-venta").addEventListener("click", async e => {
   if (t.dataset.addline) { const p = S.products.find(x => x.id === t.dataset.addline); if (p) addLine(p,t.dataset.variant&&p.variantes&&p.variantes.find(v=>v.id===t.dataset.variant)); return; }
   if (t.dataset.rmline) { draft.items.splice(+t.dataset.rmline, 1); saveDraft(); return renderVenta(); }
   if (t.dataset.quickadd) { const name = pickQ; pickQ = ""; openProduct(null); $("#p-nombre").value = name; showSimilar(); return; }
-  if (t.dataset.pago) { draft.pago = t.dataset.pago; if (draft.pago !== PAGO_INICIAL) draft.recibido = ""; if (draft.pago !== "Yape") draft.yapeId = null; else if (yapeSesion) yapeProgramar(0); saveDraft(); return renderVenta(); }
+  if (t.dataset.pago) { const antes = draft.pago; draft.pago = t.dataset.pago; if (draft.pago !== antes) draft.recibido = ""; if (draft.pago !== PAGO_DIVIDIDO) draft.parteEf = ""; if (!draftUsaYape()) draft.yapeId = null; else if (yapeSesion) yapeProgramar(0); saveDraft(); return renderVenta(); }
   if (t.dataset.recibido) { draft.recibido = t.dataset.recibido; saveDraft(); return renderVenta(); }
   if (t.id === "d-scan") return abrirEscaner(ventaCodigo, "Apunta la cámara a cada producto. Se agregan solos; toca Listo al terminar.");
   if (t.id === "d-clear") { draft = blankDraft(); saveDraft(); return renderVenta(); }
@@ -210,7 +234,8 @@ $("#v-venta").addEventListener("click", async e => {
   if (t.hasAttribute("data-float-emit")) {
     const emit = $("#d-emit");
     if (emit && !emit.disabled) return emitNote(emit);
-    return saleIrA(draft.items.some(i => n2(i.cant) > 0) && $("#d-recibido") ? "#d-recibido" : "#v-venta .sale-cart-lines");
+    if (draft.items.some(i => n2(i.cant) > 0)) { if (draft.pago === PAGO_DIVIDIDO && !draftDividido(draftTotal()).ok && $("#d-parte-ef")) return saleIrA("#d-parte-ef"); if ($("#d-recibido")) return saleIrA("#d-recibido"); }
+    return saleIrA("#v-venta .sale-cart-lines");
   }
 });
 $("#v-venta").addEventListener("input", e => {
@@ -229,6 +254,7 @@ $("#v-venta").addEventListener("input", e => {
   if (t.id === "d-doc") { draft.doc = t.value; saveDraft(); return renderVenta(); }
   if (t.id === "d-obs") { draft.obs = t.value; saveDraft(); return renderVenta(); }
   if (t.id === "d-recibido") { draft.recibido = t.value; saveDraft(); return renderVenta(); }
+  if (t.id === "d-parte-ef") { draft.parteEf = t.value; saveDraft(); return renderVenta(); }
   if (t.dataset.cant) { draft.items[+t.dataset.cant].cant = t.value === "" ? "" : n2(t.value); saveDraft(); return renderVenta(); }
   if (t.dataset.precio) { draft.items[+t.dataset.precio].precio = t.value === "" ? "" : n2(t.value); saveDraft(); return renderVenta(); }
 });
@@ -259,19 +285,22 @@ async function emitNote(btn) {
   if (!items.length) return;
   const totalCobro = round2(items.reduce((a, i) => a + i.cant * i.precio, 0));
   const esEfectivo = (draft.pago || PAGO_INICIAL) === PAGO_INICIAL;
-  const recibidoTxt = String(draft.recibido || "").trim().replace(",", ".");
-  const recibido = esEfectivo ? (/^\d+(\.\d{1,2})?$/.test(recibidoTxt) ? Number(recibidoTxt) : NaN) : null;
-  if (esEfectivo && (!Number.isFinite(recibido) || recibido < totalCobro)) return toast("Ingresa el efectivo recibido. Debe ser igual o mayor al total.");
+  const dividido = draft.pago === PAGO_DIVIDIDO, div = draftDividido(totalCobro);
+  if (dividido && !div.ok) return toast("Escribe cuánto paga en efectivo. Debe ser menor que el total; el resto va por Yape.");
+  const cobroEf = esEfectivo ? totalCobro : dividido ? div.ef : null;
+  const recibido = cobroEf !== null ? montoTxt(draft.recibido) : null;
+  if (cobroEf !== null && (!Number.isFinite(recibido) || recibido < cobroEf)) return toast("Ingresa el efectivo recibido. Debe ser igual o mayor a " + money(cobroEf) + ".");
   const fromQuote = draft.cotizacionId;
   const note = {
     id: uid(), folio: nextFolio(), fecha: new Date().toISOString(),
-    cliente: draft.cliente.trim(), doc: draft.doc.trim(), docTipo: docTipo(draft.doc), obs: draft.obs.trim(), pago: draft.pago || PAGO_INICIAL,
-    items, total: totalCobro, ...(esEfectivo ? { recibido: round2(recibido), vuelto: round2(recibido - totalCobro) } : {}), estado: "emitida",
+    cliente: draft.cliente.trim(), doc: draft.doc.trim(), docTipo: docTipo(draft.doc), obs: draft.obs.trim(), pago: dividido ? PAGO_DIVIDIDO_TXT : (draft.pago || PAGO_INICIAL),
+    ...(dividido ? { pagos: [{ medio: "Efectivo", monto: round2(div.ef) }, { medio: "Yape", monto: div.yape }] } : {}),
+    items, total: totalCobro, ...(cobroEf !== null ? { recibido: round2(recibido), vuelto: round2(recibido - cobroEf) } : {}), estado: "emitida",
   };
   // sin ventana de confirmación: se emite al tocar el botón, que se bloquea para no vender dos veces
   btn.disabled = true;
   // Yape elegido: se aparta antes de vender, así dos trabajadores no usan el mismo pago
-  const yapePago = await yapeApartarParaVenta(totalCobro, note.folio);
+  const yapePago = await yapeApartarParaVenta(dividido ? div.yape : totalCobro, note.folio);
   if (yapePago === false) { btn.disabled = false; return; }
   if (yapePago) { note.yapeId = yapePago.id; note.yapeNombre = yapePago.nombre || ""; note.yapeMonto = n2(yapePago.monto); }
   try {

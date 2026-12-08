@@ -44,7 +44,7 @@ async function yapeRpc(nombre, args = {}) {
 
 // ---- consulta periódica: rápida si se está mirando Yapes o cobrando con Yape, lenta si no ----
 function yapeMirando() {
-  return !document.hidden && (S.view === "yapes" || (S.view === "venta" && (draft.pago || PAGO_INICIAL) === "Yape" && draft.items.length > 0));
+  return !document.hidden && (S.view === "yapes" || (S.view === "venta" && draftUsaYape() && draft.items.length > 0));
 }
 function yapeProgramar(ms) {
   clearTimeout(yapeTimer);
@@ -359,8 +359,9 @@ function yapeDeVenta() {
   return (yapeDatos.pagos || []).find(p => p.id === draft.yapeId) || null;
 }
 function yapeSelectorHtml() {
-  if ((draft.pago || PAGO_INICIAL) !== "Yape") return `<div id="d-yape" hidden></div>`;
-  const total = round2(draft.items.reduce((a, i) => a + n2(i.cant) * n2(i.precio), 0));
+  if (!draftUsaYape()) return `<div id="d-yape" hidden></div>`;
+  // en el pago dividido, el Yape debe ser por la parte que no se paga en efectivo
+  const total = draftMontoYape() ?? round2(draft.items.reduce((a, i) => a + n2(i.cant) * n2(i.precio), 0));
   if (!yapeSesion) return `<div id="d-yape" class="yape-venta"><p>Para marcar el Yape del cliente como usado, <button type="button" class="linklike" data-view="yapes">entra a Yapes</button> con tu PIN.</p></div>`;
   if (!yapeDatos) return `<div id="d-yape" class="yape-venta"><p class="muted">${yapeError ? esc(yapeError) : "Cargando Yapes…"}</p></div>`;
   const libres = (yapeDatos.pagos || []).filter(p => !p.usado_en);
@@ -391,7 +392,7 @@ $("#v-venta").addEventListener("click", e => {
 // Antes de emitir: aparta el Yape (si otro trabajador ya lo usó, se avisa y no se vende).
 // Devuelve el pago apartado, null si no hay Yape elegido, o false si no se debe emitir.
 async function yapeApartarParaVenta(totalCobro, folio) {
-  if ((draft.pago || PAGO_INICIAL) !== "Yape" || !draft.yapeId) return null;
+  if (!draftUsaYape() || !draft.yapeId) return null;
   if (!yapeSesion) { toast("Entra a Yapes para marcar el pago, o quita el Yape elegido."); return false; }
   try {
     return await yapeRpc("yape_usar", { p_sesion: yapeSesion.sesion, p_id: draft.yapeId, p_nota: "Venta " + folioTxt(folio) + " · " + money(totalCobro) });

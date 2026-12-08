@@ -44,3 +44,8 @@
 - La página casi nunca obliga a recompilar: los cambios de la web llegan solos a la app.
 - Ventas: tarjeta «Por vendedor» (`renderVendedores` en `js/ventas.js`; con el período Hoy se titula «Ventas de hoy por vendedor») y columna «Vendedor» en «Todas las ventas» (ordenable y buscable). Usa `vendedorNombre` de cada nota.
 - Vendedor: permiso `ventas.hoy` (en `PERMISOS`). Ve el botón Ventas, pero `renderVentas` lo deja solo en «Ventas de hoy» (período today, sin comparar, sin botones de período). Ve solo SUS ventas de hoy («Mis ventas de hoy»): `salesInPeriod` filtra con `salesEsMia` (vendedorId, o vendedorNombre en notas viejas) cuando no tiene `estadisticas.ver`; sin tarjeta «Por vendedor». Notas: el vendedor ve solo sus notas de HOY («Mis notas de hoy», mismo `salesEsMia`), con «Vendí hoy». El admin vuelve a su período guardado.
+
+## Pago dividido: efectivo + Yape (2026-12-08)
+- Botón «Dividido: efectivo + Yape» en Nueva venta (`draft.pago = PAGO_DIVIDIDO`, parte en efectivo en `draft.parteEf`). El Yape = total − efectivo; el vuelto se calcula sobre la parte en efectivo.
+- La nota guarda `pago: "Efectivo + Yape"` y `pagos: [{medio:"Efectivo",monto},{medio:"Yape",monto}]`. `pagoResumen` suma cada parte en su medio, así Caja cuenta solo el efectivo y Ventas reparte bien.
+- El selector de Yape (`yapes.js`) se muestra también en dividido y ordena por el monto de la parte Yape (`draftMontoYape`). La nota impresa lista las dos partes (`impresion.js`).
