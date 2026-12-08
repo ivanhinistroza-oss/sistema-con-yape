@@ -32,9 +32,15 @@ function salesCompareRange() {
   const corto = salesCompare === "year" ? "Año pasado" : salesPeriod === "today" ? "Ayer" : salesPeriod === "month" ? "Mes anterior" : "Período anterior";
   return { start, end, days: r.days, corto };
 }
+// el vendedor (sin estadísticas) solo ve las notas que emitió él
+function salesEsMia(n) {
+  const u = usuarioActual();
+  return !!u && (n.vendedorId ? n.vendedorId === u.id : !!n.vendedorNombre && n.vendedorNombre === u.nombre);
+}
 function salesInPeriod() {
   const r = salesRange();
-  return r ? S.notes.filter(n => enRango(n, r)) : [...S.notes];
+  const notas = r ? S.notes.filter(n => enRango(n, r)) : [...S.notes];
+  return puede("estadisticas.ver") ? notas : notas.filter(salesEsMia);
 }
 // la fecha más antigua que necesita Ventas con las notas que escucha el equipo (el año pasado se pide aparte)
 function salesDesde() {
@@ -356,7 +362,7 @@ function renderVentas() {
     : fecha(cmp.start) + " al " + fecha(cmp.end) + ", hasta la misma hora";
   const todo = salesPeriod === "all";
   const compara = `<div class="sales-compare"><span>Comparar con</span><div class="seg">${salesCompares.map(([k, l]) => `<button data-sales-compare="${k}" aria-pressed="${todo ? k === "none" : salesCompare === k}"${todo && k !== "none" ? " disabled" : ""}>${l}</button>`).join("")}</div><span class="muted">${todo ? "Elige un período para comparar." : esc(rango)}</span></div>`;
-  el.innerHTML = `<div class="toolbar"><div class="rv-head" style="margin-right:auto"><h1>${soloHoy ? "Ventas de hoy" : "Ventas"}</h1><p class="rv-sub">${soloHoy ? "Lo que se vendió hoy en la tienda" : "Cuánto vendiste y cómo vas"}</p></div>${soloHoy ? "" : `<div class="seg">${salesPeriods.map(([key, label]) => `<button data-sales-period="${key}" aria-pressed="${salesPeriod === key}">${label}</button>`).join("")}</div>`}</div>${soloHoy ? "" : compara}${notasAviso()}${salesKpis(notes, prevNotes, cmp)}${renderSalesChart(notes, prevNotes, cmp)}<div class="dash-grid sales-pair">${renderWeekdays(notes, prevNotes, cmp)}${renderPagos(notes, prevNotes, cmp)}</div>${renderVendedores(notes, prevNotes, cmp)}${renderTopProducts(notes, prevNotes, cmp)}${renderSalesTable(notes)}`;
+  el.innerHTML = `<div class="toolbar"><div class="rv-head" style="margin-right:auto"><h1>${soloHoy ? "Mis ventas de hoy" : "Ventas"}</h1><p class="rv-sub">${soloHoy ? "Lo que vendiste tú hoy" : "Cuánto vendiste y cómo vas"}</p></div>${soloHoy ? "" : `<div class="seg">${salesPeriods.map(([key, label]) => `<button data-sales-period="${key}" aria-pressed="${salesPeriod === key}">${label}</button>`).join("")}</div>`}</div>${soloHoy ? "" : compara}${notasAviso()}${salesKpis(notes, prevNotes, cmp)}${renderSalesChart(notes, prevNotes, cmp)}<div class="dash-grid sales-pair">${renderWeekdays(notes, prevNotes, cmp)}${renderPagos(notes, prevNotes, cmp)}</div>${soloHoy ? "" : renderVendedores(notes, prevNotes, cmp)}${renderTopProducts(notes, prevNotes, cmp)}${renderSalesTable(notes)}`;
   if (hadSearchFocus) { const input = $("#salesSearch"); input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
 }
 // detalle al pasar el mouse o tocar una barra: un solo cuadro flotante para toda la vista
