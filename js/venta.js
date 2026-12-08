@@ -153,8 +153,8 @@ function renderVenta() {
             const over = p && n2(i.cant) > available;
             return `<div class="line">
               <div class="nm">${esc(i.nombre)}<small>${p ? `stock ${qty(available)} ${esc(p.unidad || "und")}` : i.productId ? "producto eliminado" : "no descuenta stock"}</small>${over ? `<small class="warnline">Supera el stock disponible</small>` : ""}</div>
-              <input type="number" id="l-cant-${k}" data-cant="${k}" value="${i.cant}" min="0" step="1" inputmode="decimal" aria-label="Cantidad">
-              <input type="number" id="l-precio-${k}" data-precio="${k}" value="${i.precio}" min="0" step="0.01" inputmode="decimal" aria-label="Precio unitario">
+              <div class="qty-step"><button type="button" data-qty="${k}" data-d="-1" aria-label="Uno menos"${n2(i.cant) <= 1 ? " disabled" : ""}>−</button><input type="text" id="l-cant-${k}" data-cant="${k}" value="${esc(String(i.cant))}" inputmode="decimal" autocomplete="off" aria-label="Cantidad"><button type="button" data-qty="${k}" data-d="1" aria-label="Uno más">+</button></div>
+              <span class="line-precio">${money(i.precio)}<small>c/u</small></span>
               <span class="sub">${money(n2(i.cant) * n2(i.precio))}</span>
               <button class="x" data-rmline="${k}" aria-label="Quitar ${esc(i.nombre)}">×</button>
             </div>`;
@@ -223,6 +223,7 @@ $("#v-venta").addEventListener("click", async e => {
   if (t.dataset.saleProduct) { salePickProductId = t.dataset.saleProduct; return renderVenta(); }
   if (t.hasAttribute("data-sale-variants-close")) { salePickProductId = null; return renderVenta(); }
   if (t.dataset.addline) { const p = S.products.find(x => x.id === t.dataset.addline); if (p) addLine(p,t.dataset.variant&&p.variantes&&p.variantes.find(v=>v.id===t.dataset.variant)); return; }
+  if (t.dataset.qty) { const it = draft.items[+t.dataset.qty]; if (it) { const c = n2(it.cant); it.cant = Math.max(c < 1 ? c : 1, c + n2(t.dataset.d)); saveDraft(); renderVenta(); } return; }
   if (t.dataset.rmline) { draft.items.splice(+t.dataset.rmline, 1); saveDraft(); return renderVenta(); }
   if (t.dataset.quickadd) { const name = pickQ; pickQ = ""; openProduct(null); $("#p-nombre").value = name; showSimilar(); return; }
   if (t.dataset.pago) { const antes = draft.pago; draft.pago = t.dataset.pago; if (draft.pago !== antes) draft.recibido = ""; if (draft.pago !== PAGO_DIVIDIDO) draft.parteEf = ""; if (!draftUsaYape()) draft.yapeId = null; else if (yapeSesion) yapeProgramar(0); saveDraft(); return renderVenta(); }
@@ -255,8 +256,7 @@ $("#v-venta").addEventListener("input", e => {
   if (t.id === "d-obs") { draft.obs = t.value; saveDraft(); return renderVenta(); }
   if (t.id === "d-recibido") { draft.recibido = t.value; saveDraft(); return renderVenta(); }
   if (t.id === "d-parte-ef") { draft.parteEf = t.value; saveDraft(); return renderVenta(); }
-  if (t.dataset.cant) { draft.items[+t.dataset.cant].cant = t.value === "" ? "" : n2(t.value); saveDraft(); return renderVenta(); }
-  if (t.dataset.precio) { draft.items[+t.dataset.precio].precio = t.value === "" ? "" : n2(t.value); saveDraft(); return renderVenta(); }
+  if (t.dataset.cant) { const v = t.value.replace(",", ".").replace(/[^0-9.]/g, ""); if (v !== t.value) t.value = v; draft.items[+t.dataset.cant].cant = v === "" ? "" : n2(v); saveDraft(); return renderVenta(); }
 });
 $("#v-venta").addEventListener("keydown", e => {
   if (e.target.id === "d-pick" && e.key === "Enter") {
