@@ -45,6 +45,14 @@ function saleVariantPickerHtml(p) {
   }).join("")}</div></div>`;
 }
 
+const PAGO_ICONO = { Efectivo: "💵", Yape: "📱", Plin: "📲", Tarjeta: "💳", Transferencia: "🏦" };
+// montos rápidos en efectivo: exacto y los billetes que alcanzan para pagar
+function montosRapidos(total) {
+  if (!(total > 0)) return [];
+  const out = [round2(total)];
+  [10, 20, 50, 100, 200].forEach(b => { const v = Math.ceil(total / b) * b; if (v > total && !out.includes(v) && out.length < 4) out.push(v); });
+  return out.sort((a, b) => a - b);
+}
 function renderVenta() {
   const el = $("#v-venta");
   const focusId = document.activeElement && document.activeElement.id;
@@ -70,7 +78,7 @@ function renderVenta() {
         <div class="sale-section-head"><span class="sale-section-icon">▦</span><div><h2>Productos</h2><p>Busca por nombre o código, o elige una categoría.</p></div></div>
         <div class="sale-category-chips"><button type="button" data-sale-category="" aria-pressed="${!saleCategory}">Todos</button>${categories.map(c=>`<button type="button" data-sale-category="${esc(c)}" aria-pressed="${saleCategory===c}">${esc(c)}</button>`).join("")}</div>
         <div class="picker">
-          <div class="scan-row"><label class="f"><span>Buscar producto</span><input type="search" id="d-pick" value="${esc(pickQ)}" placeholder="${S.products.length ? "Nombre, código o categoría" : "Primero agrega productos en Inventario"}" autocomplete="off"></label><button type="button" class="btn" id="d-scan"><svg class="bc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5h3M20 8V5h-3M4 16v3h3M20 16v3h-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>Escanear</button></div>
+          <div class="scan-row sale-search-row"><label class="f sale-search"><span>Buscar producto</span><svg class="sale-search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="d-pick" value="${esc(pickQ)}" placeholder="${S.products.length ? "Escribe el nombre, código o categoría" : "Primero agrega productos en Inventario"}" autocomplete="off"></label><button type="button" class="btn" id="d-scan"><svg class="bc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5h3M20 8V5h-3M4 16v3h3M20 16v3h-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>Escanear</button></div>
           ${salePickerHtml(products, `Crear «${esc(pickQ)}»`)}
           ${!q && !saleShowAll && categoryProducts.length > products.length ? `<button type="button" class="btn ghost sale-more-products" data-sale-more>Ver todos los productos (${categoryProducts.length})</button>` : ""}
           ${variantProduct ? saleVariantPickerHtml(variantProduct) : ""}
@@ -98,14 +106,14 @@ function renderVenta() {
             </div>`;
           }).join("") || `<p class="muted" style="margin:4px 0">Busca un producto arriba para agregarlo a la nota.</p>`}
         </div>
-        ${draft.items.length ? `<div class="sale-payment"><div class="sale-section-head compact"><span class="sale-section-icon sale-pay-icon">$</span><div><h2>Cobro</h2><p>Elige cómo paga el cliente.</p></div></div><div class="pay-field"><span id="d-pago-label">Medio de pago</span><div class="pay-opts sale-pay-opts" role="group" aria-labelledby="d-pago-label">${MEDIOS_PAGO.map(m => `<button type="button" data-pago="${esc(m)}" aria-pressed="${(draft.pago || PAGO_INICIAL) === m}">${esc(m)}</button>`).join("")}</div></div>
-          ${esEfectivo ? `<div class="cash-change"><label class="f"><span>Monto recibido en efectivo</span><input type="text" inputmode="decimal" id="d-recibido" value="${esc(draft.recibido)}" placeholder="Ingresa el monto recibido" autocomplete="off" aria-describedby="d-vuelto"></label><div class="cash-change-result" id="d-vuelto" aria-live="polite"><span>Vuelto</span><b>${vuelto === null ? "Ingresa cuánto recibió" : vuelto < 0 ? "Falta " + money(-vuelto) : money(vuelto)}</b></div></div>` : `<div class="sale-noncash-note">Se cobrará <b>${money(total)}</b> por ${esc(draft.pago)}.</div>`}
+        ${draft.items.length ? `<div class="sale-payment"><div class="sale-section-head compact"><span class="sale-section-icon sale-pay-icon">$</span><div><h2>Cobro</h2><p>Elige cómo paga el cliente.</p></div></div><div class="pay-field"><span id="d-pago-label">Medio de pago</span><div class="pay-opts sale-pay-opts" role="group" aria-labelledby="d-pago-label">${MEDIOS_PAGO.map(m => `<button type="button" class="pago-${norm(m)}" data-pago="${esc(m)}" aria-pressed="${(draft.pago || PAGO_INICIAL) === m}"><i aria-hidden="true">${PAGO_ICONO[m] || "•"}</i>${esc(m)}</button>`).join("")}</div></div>
+          ${esEfectivo ? `<div class="cash-change"><label class="f cash-recibido"><span>¿Con cuánto paga el cliente?</span><span class="cash-input"><em aria-hidden="true">${esc(S.settings.moneda || "S/")}</em><input type="text" inputmode="decimal" id="d-recibido" value="${esc(draft.recibido)}" placeholder="0.00" autocomplete="off" aria-describedby="d-vuelto"></span></label><div class="cash-rapido" role="group" aria-label="Montos rápidos">${montosRapidos(total).map(v => `<button type="button" data-recibido="${v}" aria-pressed="${recibidoValido && recibido === v}">${v === total ? "Exacto" : money(v)}</button>`).join("")}</div><div class="cash-change-result ${vuelto === null ? "vacio" : vuelto < 0 ? "falta" : "ok"}" id="d-vuelto" aria-live="polite"><span>${vuelto !== null && vuelto < 0 ? "Falta" : "Vuelto"}</span><b>${vuelto === null ? "—" : money(Math.abs(vuelto))}</b></div></div>` : `<div class="sale-noncash-note">Se cobrará <b>${money(total)}</b> por ${esc(draft.pago)}.</div>`}
           ${yapeSelectorHtml()}
         </div><label class="f sale-observations"><span>Observaciones</span><textarea id="d-obs" placeholder="Ej. Entrega a domicilio">${esc(draft.obs)}</textarea></label>` : `<div class="sale-empty"><span>＋</span><b>Agrega productos a la venta</b><small>Busca arriba o toca un producto del catálogo.</small></div>`}
         <div class="sale-total-card"><span>Total a cobrar</span><b id="d-total">${money(total)}</b><small>${draft.items.reduce((n,i)=>n+n2(i.cant),0)} unidades · ${esc(draft.pago || PAGO_INICIAL)}</small></div>
         <div class="actions sale-actions">
           <button class="btn ghost" id="d-clear" ${draft.items.length || draft.cliente ? "" : "disabled"}>Vaciar</button>
-          <div class="r"><button class="btn primary sale-emit" id="d-emit" ${draft.items.some(i => n2(i.cant) > 0) && !pagoInvalido ? "" : "disabled"}>Emitir venta</button></div>
+          <div class="r"><button class="btn primary sale-emit" id="d-emit" ${draft.items.some(i => n2(i.cant) > 0) && !pagoInvalido ? "" : "disabled"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Emitir venta</span>${total ? `<b>${money(total)}</b>` : ""}</button>${draft.items.length && pagoInvalido ? `<small class="sale-emit-falta">${recibidoValido ? "Falta efectivo: revisa el monto recibido." : "Escribe con cuánto paga el cliente para emitir."}</small>` : ""}</div>
         </div>
         <details class="sale-preview"><summary>Vista previa de la nota</summary>${ticketHtml({ folio: nextFolio(), fecha: new Date().toISOString(), cliente: draft.cliente, doc: draft.doc, obs: draft.obs, pago: draft.pago || PAGO_INICIAL, recibido: esEfectivo && recibidoValido ? recibido : null, vuelto: esEfectivo && recibidoValido && vuelto >= 0 ? vuelto : null, items: draft.items.filter(i => n2(i.cant) > 0), total }, true)}</details>
       </section>
@@ -160,6 +168,7 @@ $("#v-venta").addEventListener("click", async e => {
   if (t.dataset.rmline) { draft.items.splice(+t.dataset.rmline, 1); saveDraft(); return renderVenta(); }
   if (t.dataset.quickadd) { const name = pickQ; pickQ = ""; openProduct(null); $("#p-nombre").value = name; showSimilar(); return; }
   if (t.dataset.pago) { draft.pago = t.dataset.pago; if (draft.pago !== PAGO_INICIAL) draft.recibido = ""; if (draft.pago !== "Yape") draft.yapeId = null; else if (yapeSesion) yapeProgramar(0); saveDraft(); return renderVenta(); }
+  if (t.dataset.recibido) { draft.recibido = t.dataset.recibido; saveDraft(); return renderVenta(); }
   if (t.id === "d-scan") return abrirEscaner(ventaCodigo, "Apunta la cámara a cada producto. Se agregan solos; toca Listo al terminar.");
   if (t.id === "d-clear") { draft = blankDraft(); saveDraft(); return renderVenta(); }
   if (t.id === "d-emit") return emitNote(t);
