@@ -1,6 +1,6 @@
 const VIEWS = ["inventario", "ingreso", "venta", "yapes", "pedidos", "notas", "caja", "cotizaciones", "ventas", "reportes", "resumen", "usuarios", "config"];
 function go(view) {
-  const needed = view === "ventas" || view === "resumen" || view === "reportes" ? "estadisticas.ver"
+  const needed = view === "ventas" ? (puede("estadisticas.ver") ? "estadisticas.ver" : "ventas.hoy") : view === "resumen" || view === "reportes" ? "estadisticas.ver"
     : view === "usuarios" ? "usuarios.gestionar" : view === "config" ? "ajustes.editar" : view === "cotizaciones" ? "cotizacion.ver" : view === "caja" ? "caja.usar" : view === "pedidos" ? "pedido.ver" : view === "ingreso" ? "stock.ajustar" : null;
   if (needed && !exigir(needed, "abrir " + view)) view = "inventario";
   if (!puede("inventario.ver") && view === "inventario") return;

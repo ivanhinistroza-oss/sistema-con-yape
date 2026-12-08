@@ -338,8 +338,13 @@ function renderSalesTable(notes) {
   const units=notes.reduce((a,n)=>a+(n.estado==="anulada"?0:n.items.reduce((b,i)=>b+n2(i.cant),0)),0),total=notes.reduce((a,n)=>a+(n.estado==="anulada"?0:n2(n.total)),0);
   return `<div class="toolbar"><h2 style="margin-right:auto">Todas las ventas</h2><input class="grow" type="search" id="salesSearch" placeholder="Buscar cliente, folio o producto" value="${esc(salesQ)}"><button class="btn" id="salesExport">Exportar Excel</button></div><div class="summary-table-wrap"><table class="summary-table sales-table"><thead><tr>${columns.map(([key,title])=>`<th><button data-sales-sort="${key}">${title}${salesSort===key?(salesDir===1?" ↑":" ↓"):""}</button></th>`).join("")}</tr></thead><tbody>${body||`<tr><td colspan="9" class="sales-empty">Aún no hay ventas en este período. <button class="btn primary" data-view="venta">Nueva venta</button></td></tr>`}</tbody><tfoot><tr><td colspan="4">Totales del período</td><td class="num">${qty(units)}</td><td class="num">${money(total)}</td><td colspan="3"></td></tr></tfoot></table></div>${shown.length<rows.length?`<div class="toolbar" style="justify-content:center;margin-top:12px"><button class="btn" id="salesMore">Mostrar más</button></div>`:""}`;
 }
+let salesSoloHoyUsado = false;
 function renderVentas() {
-  if (!exigir("estadisticas.ver", "ver estadísticas")) return;
+  // el vendedor (sin estadísticas) solo ve lo vendido hoy en la tienda: sin otros períodos ni comparaciones
+  const soloHoy = !puede("estadisticas.ver");
+  if (soloHoy && !exigir("ventas.hoy", "ver las ventas del día")) return;
+  if (soloHoy) { salesPeriod = "today"; salesCompare = "none"; salesSoloHoyUsado = true; }
+  else if (salesSoloHoyUsado) { salesPeriod = store.get("mostrador.salesPeriod") || "30d"; salesCompare = store.get("mostrador.salesCompare") || "prev"; salesSoloHoyUsado = false; }
   chartTip.hidden = true;
   const hadSearchFocus = document.activeElement && document.activeElement.id === "salesSearch";
   notasAsegurar(salesDesde());
@@ -351,7 +356,7 @@ function renderVentas() {
     : fecha(cmp.start) + " al " + fecha(cmp.end) + ", hasta la misma hora";
   const todo = salesPeriod === "all";
   const compara = `<div class="sales-compare"><span>Comparar con</span><div class="seg">${salesCompares.map(([k, l]) => `<button data-sales-compare="${k}" aria-pressed="${todo ? k === "none" : salesCompare === k}"${todo && k !== "none" ? " disabled" : ""}>${l}</button>`).join("")}</div><span class="muted">${todo ? "Elige un período para comparar." : esc(rango)}</span></div>`;
-  el.innerHTML = `<div class="toolbar"><div class="rv-head" style="margin-right:auto"><h1>Ventas</h1><p class="rv-sub">Cuánto vendiste y cómo vas</p></div><div class="seg">${salesPeriods.map(([key, label]) => `<button data-sales-period="${key}" aria-pressed="${salesPeriod === key}">${label}</button>`).join("")}</div></div>${compara}${notasAviso()}${salesKpis(notes, prevNotes, cmp)}${renderSalesChart(notes, prevNotes, cmp)}<div class="dash-grid sales-pair">${renderWeekdays(notes, prevNotes, cmp)}${renderPagos(notes, prevNotes, cmp)}</div>${renderVendedores(notes, prevNotes, cmp)}${renderTopProducts(notes, prevNotes, cmp)}${renderSalesTable(notes)}`;
+  el.innerHTML = `<div class="toolbar"><div class="rv-head" style="margin-right:auto"><h1>${soloHoy ? "Ventas de hoy" : "Ventas"}</h1><p class="rv-sub">${soloHoy ? "Lo que se vendió hoy en la tienda" : "Cuánto vendiste y cómo vas"}</p></div>${soloHoy ? "" : `<div class="seg">${salesPeriods.map(([key, label]) => `<button data-sales-period="${key}" aria-pressed="${salesPeriod === key}">${label}</button>`).join("")}</div>`}</div>${soloHoy ? "" : compara}${notasAviso()}${salesKpis(notes, prevNotes, cmp)}${renderSalesChart(notes, prevNotes, cmp)}<div class="dash-grid sales-pair">${renderWeekdays(notes, prevNotes, cmp)}${renderPagos(notes, prevNotes, cmp)}</div>${renderVendedores(notes, prevNotes, cmp)}${renderTopProducts(notes, prevNotes, cmp)}${renderSalesTable(notes)}`;
   if (hadSearchFocus) { const input = $("#salesSearch"); input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
 }
 // detalle al pasar el mouse o tocar una barra: un solo cuadro flotante para toda la vista

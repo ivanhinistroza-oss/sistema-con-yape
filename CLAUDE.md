@@ -43,3 +43,4 @@
 - Asset links: repo público `ivanhinistroza-oss/ivanhinistroza-oss.github.io` (local en `Desktop/ivanhinistroza-oss.github.io`) con `.well-known/assetlinks.json` + `.nojekyll`. Verificado con la API de Google (`linked: true`) el 2026-12-08. Si cambia la llave de firma, actualizar la huella ahí.
 - La página casi nunca obliga a recompilar: los cambios de la web llegan solos a la app.
 - Ventas: tarjeta «Por vendedor» (`renderVendedores` en `js/ventas.js`; con el período Hoy se titula «Ventas de hoy por vendedor») y columna «Vendedor» en «Todas las ventas» (ordenable y buscable). Usa `vendedorNombre` de cada nota.
+- Vendedor: permiso `ventas.hoy` (en `PERMISOS`). Ve el botón Ventas, pero `renderVentas` lo deja solo en «Ventas de hoy» (período today, sin comparar, sin botones de período). Ve todas las ventas del día de la tienda, no solo las suyas. El admin vuelve a su período guardado.

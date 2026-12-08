@@ -95,7 +95,7 @@ function clusters(list) {
 
 // ---------- datos ----------
 const mem = { products: new Map(), notes: new Map(), users: new Map(), quotes: new Map(), cajas: new Map(), pedidos: new Map(), settings: null };
-const PERMISOS = { admin: ["*"], vendedor: ["inventario.ver", "venta.crear", "nota.ver", "nota.imprimir", "cotizacion.ver", "cotizacion.crear", "caja.usar", "pedido.ver", "pedido.crear", "pedido.actualizar", "pedido.foto"] };
+const PERMISOS = { admin: ["*"], vendedor: ["inventario.ver", "venta.crear", "nota.ver", "nota.imprimir", "cotizacion.ver", "cotizacion.crear", "caja.usar", "pedido.ver", "pedido.crear", "pedido.actualizar", "pedido.foto", "ventas.hoy"] };
 let sessionId = null;
 let saleAdjusting = false;
 let failedLogins = 0;
@@ -221,7 +221,8 @@ function renderLogin(error = "") {
 }
 function aplicarPermisosUI() {
   const admin = puede("usuarios.gestionar");
-  document.querySelectorAll('[data-view="ventas"],[data-view="reportes"],[data-view="resumen"],[data-view="usuarios"]')
+  document.querySelector('[data-view="ventas"]').hidden = !admin && !puede("ventas.hoy"); // el vendedor ve solo las ventas de hoy
+  document.querySelectorAll('[data-view="reportes"],[data-view="resumen"],[data-view="usuarios"]')
     .forEach(button => button.hidden = !admin);
   document.querySelector('[data-view="config"]').hidden = !puede("ajustes.editar");
   document.querySelector('[data-view="pedidos"]').hidden = !puede("pedido.ver");
