@@ -412,13 +412,26 @@ async function yapeDevolver(pago) {
 if (yapeSesion) yapeProgramar(1500);
 
 // ---- primera vez con la app instalada: pedir permiso de avisos y activar el sonido ----
-// El navegador solo deja pedir el permiso después de un toque, por eso se muestra una ventana con botón.
+// Primero se pide el permiso directo (Chrome y Edge lo muestran al instante). Si el navegador exige un
+// toque antes (iPhone, Firefox), se muestra una ventana con botón.
 const YAPE_AVISOS_OFRECIDOS = "mostrador.avisosOfrecidos";
-function yapeOfrecerAvisos(forzar) {
+const yapeEsIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+// pide el permiso sin ventana previa; devuelve "granted", "denied" o "default" (no se pudo preguntar)
+async function yapePedirDirecto() {
+  if (!("Notification" in window) || Notification.permission !== "default" || yapeEsIOS()) return "default";
+  try { return await Notification.requestPermission(); } catch { return "default"; }
+}
+async function yapeOfrecerAvisos(forzar) {
   if (!forzar) {
     const instalada = window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
     if (!instalada || store.get(YAPE_AVISOS_OFRECIDOS)) return;
     if (!("Notification" in window) || Notification.permission !== "default") return;
+    const r = await yapePedirDirecto();
+    if (r !== "default") {
+      store.set(YAPE_AVISOS_OFRECIDOS, true);
+      if (S.view === "yapes") renderYapes();
+      return toast(r === "granted" ? "Avisos de Yape activados. Toca la pantalla una vez para que también suene." : "No se activaron los avisos. Puedes activarlos desde la pantalla Yapes.");
+    }
   }
   if ($("#avisosDlg")) return;
   const celular = /Android|iPhone|iPad/i.test(navigator.userAgent);

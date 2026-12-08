@@ -177,3 +177,9 @@ try {
   }
 } catch {}
 window.addEventListener("mostrador:aviso", e => { const t=document.createElement("div");t.className="toast";t.textContent=e.detail?.mensaje||"No se pudo sincronizar una operación.";document.body.append(t);setTimeout(()=>t.remove(),7000); });
+
+// apenas se instala la app, se piden los avisos de Yape (el permiso vale también para la app instalada)
+window.addEventListener("appinstalled", () => {
+  if (typeof yapePedirDirecto !== "function") return;
+  yapePedirDirecto().then(r => { if (r !== "default") store.set(YAPE_AVISOS_OFRECIDOS, true); });
+});
