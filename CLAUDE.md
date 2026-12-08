@@ -42,3 +42,4 @@
 - Publicada en `app/sistema-con-yape.apk` (el sw.js no la guarda en caché). Botón «Descargar app para Android» al final del menú (`#apkApp`, `js/arranque.js`) y en la pantalla de entrada con correo (`js/cuentas.js`), solo en Android y fuera de la app.
 - Asset links: repo público `ivanhinistroza-oss/ivanhinistroza-oss.github.io` (local en `Desktop/ivanhinistroza-oss.github.io`) con `.well-known/assetlinks.json` + `.nojekyll`. Verificado con la API de Google (`linked: true`) el 2026-12-08. Si cambia la llave de firma, actualizar la huella ahí.
 - La página casi nunca obliga a recompilar: los cambios de la web llegan solos a la app.
+- Ventas: tarjeta «Por vendedor» (`renderVendedores` en `js/ventas.js`; con el período Hoy se titula «Ventas de hoy por vendedor») y columna «Vendedor» en «Todas las ventas» (ordenable y buscable). Usa `vendedorNombre` de cada nota.

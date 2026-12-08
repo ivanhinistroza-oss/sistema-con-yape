@@ -211,6 +211,31 @@ function renderPagos(notes, prevNotes, cmp) {
     <div class="pay-stack" role="img" aria-label="Reparto por medio de pago; los montos están en la tabla">${stack}</div>
     <div class="pay-wrap"><table class="pay-table"><thead><tr><th>Medio</th><th class="num">Importe</th><th class="num">%</th><th class="num notas">Notas</th>${prior ? `<th class="num" title="${esc("Cambio vs. " + cmp.corto.toLowerCase())}">Cambio</th>` : ""}</tr></thead><tbody>${filas}</tbody></table></div></section>`;
 }
+// cuánto vendió cada persona, según quién emitió la nota (mismo diseño que «Por medio de pago»)
+function vendedoresResumen(notes) {
+  const m = new Map();
+  notes.filter(n => n.estado !== "anulada").forEach(n => {
+    const label = n.vendedorNombre || "Sin registrar", d = m.get(label) || { label, count: 0, total: 0, und: 0 };
+    d.count++; d.total = round2(d.total + n2(n.total)); d.und += n.items.reduce((a, i) => a + n2(i.cant), 0);
+    m.set(label, d);
+  });
+  return [...m.values()].sort((a, b) => b.total - a.total);
+}
+function renderVendedores(notes, prevNotes, cmp) {
+  const rows = vendedoresResumen(notes);
+  if (!rows.length) return "";
+  const prior = cmp && Array.isArray(prevNotes) ? new Map(vendedoresResumen(prevNotes).map(d => [d.label, d])) : null;
+  const total = rows.reduce((a, d) => a + d.total, 0) || 1;
+  const pct = d => Math.round(d.total / total * 100);
+  const color = i => i < 5 ? `var(--c${i + 1})` : "var(--c-otro)";
+  const cambio = d => `<td class="num">${deltaHtml(d.total, prior.get(d.label)?.total || 0) || "—"}</td>`;
+  const stack = rows.filter(d => d.total > 0).map((d, i) => `<span style="flex-grow:${d.total};background:${color(i)}" data-tip="${esc(d.label + "\n" + money(d.total) + " · " + pct(d) + " %\n" + qty(d.count) + (d.count === 1 ? " venta" : " ventas"))}"></span>`).join("");
+  const filas = rows.map((d, i) => `<tr data-tip="${esc(d.label + ": " + money(d.total))}"><td><i class="sw" style="background:${color(i)}"></i>${esc(d.label)}</td><td class="num">${money(d.total)}</td><td class="num">${pct(d)} %</td><td class="num">${qty(d.count)}</td><td class="num notas">${qty(d.und)}</td>${prior ? cambio(d) : ""}</tr>`).join("");
+  const titulo = salesPeriod === "today" ? "Ventas de hoy por vendedor" : "Por vendedor";
+  return `<section class="dash-card sales-sellers"><div class="dash-heading"><h2>${titulo}</h2><span class="dash-subtitle">según quién emitió la nota · sin contar anuladas</span></div>
+    <div class="pay-stack" role="img" aria-label="Reparto por vendedor; los montos están en la tabla">${stack}</div>
+    <div class="pay-wrap"><table class="pay-table"><thead><tr><th>Vendedor</th><th class="num">Vendido</th><th class="num">%</th><th class="num">Ventas</th><th class="num notas">Unidades</th>${prior ? `<th class="num" title="${esc("Cambio vs. " + cmp.corto.toLowerCase())}">Cambio</th>` : ""}</tr></thead><tbody>${filas}</tbody></table></div></section>`;
+}
 // Parábola de tendencia: ajuste por mínimos cuadrados y = a + b·x + c·x² sobre las ventas de cada barra
 // (x de 0 a 1). Describe el período, no predice. Diseñada junto con Codex.
 function salesTrend(buckets, weekly) {
@@ -288,7 +313,7 @@ function renderTopProducts(notes, prevNotes, cmp) {
   return `<div class="dash-grid"><section class="dash-card"><div class="dash-heading"><h2>Productos más vendidos</h2><span class="sales-top-toggle"><button data-sales-mode="units" aria-pressed="${salesTopMode === "units"}">Unidades</button><button data-sales-mode="amount" aria-pressed="${salesTopMode === "amount"}">Ingresos</button></span>${prior ? `<span class="dash-subtitle">cambio vs. ${esc(cmp.corto.toLowerCase())}</span>` : ""}</div>${productRows ? `<div class="bars">${productRows}</div>` : empty}</section><section class="dash-card"><div class="dash-heading"><h2>Tallas y colores más vendidos</h2><span class="dash-subtitle">${data.variants ? "por unidades" : "por categoría · unidades"}</span></div>${detailRows ? `<div class="bars">${detailRows}</div>` : empty}</section></div>`;
 }
 function renderSalesTable(notes) {
-  const query=norm(salesQ),rows=notes.filter(n=>!query||norm([folioTxt(n.folio),n.cliente,n.pago,...n.items.map(i=>i.nombre)].join(" ")).includes(query));
+  const query=norm(salesQ),rows=notes.filter(n=>!query||norm([folioTxt(n.folio),n.cliente,n.pago,n.vendedorNombre,...n.items.map(i=>i.nombre)].join(" ")).includes(query));
   rows.sort((a,b)=>{
     let v=0;
     if(salesSort==="folio")v=n2(a.folio)-n2(b.folio);
@@ -297,20 +322,21 @@ function renderSalesTable(notes) {
     else if(salesSort==="productos")v=a.items.map(i=>i.nombre).join(" ").localeCompare(b.items.map(i=>i.nombre).join(" "),"es");
     else if(salesSort==="unidades")v=a.items.reduce((x,i)=>x+n2(i.cant),0)-b.items.reduce((x,i)=>x+n2(i.cant),0);
     else if(salesSort==="pago")v=String(a.pago||PAGO_SIN_DATO).localeCompare(String(b.pago||PAGO_SIN_DATO),"es");
+    else if(salesSort==="vendedor")v=String(a.vendedorNombre||"").localeCompare(String(b.vendedorNombre||""),"es");
     else if(salesSort==="estado")v=String(a.estado||"").localeCompare(String(b.estado||""),"es");
     else v=new Date(a.fecha)-new Date(b.fecha);
     return v*salesDir;
   });
-  const shown=rows.slice(0,salesLimit), columns=[["fecha","Fecha y hora"],["folio","N.º"],["cliente","Cliente"],["productos","Productos"],["unidades","Unidades"],["total","Total"],["pago","Medio de pago"],["estado","Estado"]];
+  const shown=rows.slice(0,salesLimit), columns=[["fecha","Fecha y hora"],["folio","N.º"],["cliente","Cliente"],["productos","Productos"],["unidades","Unidades"],["total","Total"],["pago","Medio de pago"],["vendedor","Vendedor"],["estado","Estado"]];
   const body=shown.map(n=>{const summary=n.items.map(i=>{
     // el nombre de la línea ya trae " – talla / color" desde Nueva venta; solo se agrega si falta
     const variant=[i.talla,i.color].filter(Boolean).join(" / ");
     const name=i.nombre||"Producto";
     return `${name}${variant&&!name.includes(variant)?` – ${variant}`:""} ×${qty(i.cant)}`;
-  }).join(", "),units=n.items.reduce((a,i)=>a+n2(i.cant),0),voided=n.estado==="anulada";return `<tr data-sales-note="${esc(n.id)}"><td class="${voided?"voided":""}">${esc(fmtDate(n.fecha))}</td><td class="${voided?"voided":""}">${esc(folioTxt(n.folio))}</td><td class="${voided?"voided":""}">${esc(n.cliente||"Público en general")}</td><td class="${voided?"voided":""}" title="${esc(summary)}"><span class="sales-summary">${esc(summary)}</span></td><td class="num ${voided?"voided":""}">${qty(units)}</td><td class="num ${voided?"voided":""}">${money(n.total)}</td><td class="${voided?"voided":""}">${esc(n.pago||PAGO_SIN_DATO)}</td><td><span class="chip ${voided?"out":""}">${voided?"Anulada":"Emitida"}</span></td></tr>`;}).join("");
+  }).join(", "),units=n.items.reduce((a,i)=>a+n2(i.cant),0),voided=n.estado==="anulada";return `<tr data-sales-note="${esc(n.id)}"><td class="${voided?"voided":""}">${esc(fmtDate(n.fecha))}</td><td class="${voided?"voided":""}">${esc(folioTxt(n.folio))}</td><td class="${voided?"voided":""}">${esc(n.cliente||"Público en general")}</td><td class="${voided?"voided":""}" title="${esc(summary)}"><span class="sales-summary">${esc(summary)}</span></td><td class="num ${voided?"voided":""}">${qty(units)}</td><td class="num ${voided?"voided":""}">${money(n.total)}</td><td class="${voided?"voided":""}">${esc(n.pago||PAGO_SIN_DATO)}</td><td class="${voided?"voided":""}">${esc(n.vendedorNombre||"—")}</td><td><span class="chip ${voided?"out":""}">${voided?"Anulada":"Emitida"}</span></td></tr>`;}).join("");
   // las anuladas se muestran en la tabla pero no suman, igual que en los indicadores
   const units=notes.reduce((a,n)=>a+(n.estado==="anulada"?0:n.items.reduce((b,i)=>b+n2(i.cant),0)),0),total=notes.reduce((a,n)=>a+(n.estado==="anulada"?0:n2(n.total)),0);
-  return `<div class="toolbar"><h2 style="margin-right:auto">Todas las ventas</h2><input class="grow" type="search" id="salesSearch" placeholder="Buscar cliente, folio o producto" value="${esc(salesQ)}"><button class="btn" id="salesExport">Exportar Excel</button></div><div class="summary-table-wrap"><table class="summary-table sales-table"><thead><tr>${columns.map(([key,title])=>`<th><button data-sales-sort="${key}">${title}${salesSort===key?(salesDir===1?" ↑":" ↓"):""}</button></th>`).join("")}</tr></thead><tbody>${body||`<tr><td colspan="8" class="sales-empty">Aún no hay ventas en este período. <button class="btn primary" data-view="venta">Nueva venta</button></td></tr>`}</tbody><tfoot><tr><td colspan="4">Totales del período</td><td class="num">${qty(units)}</td><td class="num">${money(total)}</td><td colspan="2"></td></tr></tfoot></table></div>${shown.length<rows.length?`<div class="toolbar" style="justify-content:center;margin-top:12px"><button class="btn" id="salesMore">Mostrar más</button></div>`:""}`;
+  return `<div class="toolbar"><h2 style="margin-right:auto">Todas las ventas</h2><input class="grow" type="search" id="salesSearch" placeholder="Buscar cliente, folio o producto" value="${esc(salesQ)}"><button class="btn" id="salesExport">Exportar Excel</button></div><div class="summary-table-wrap"><table class="summary-table sales-table"><thead><tr>${columns.map(([key,title])=>`<th><button data-sales-sort="${key}">${title}${salesSort===key?(salesDir===1?" ↑":" ↓"):""}</button></th>`).join("")}</tr></thead><tbody>${body||`<tr><td colspan="9" class="sales-empty">Aún no hay ventas en este período. <button class="btn primary" data-view="venta">Nueva venta</button></td></tr>`}</tbody><tfoot><tr><td colspan="4">Totales del período</td><td class="num">${qty(units)}</td><td class="num">${money(total)}</td><td colspan="3"></td></tr></tfoot></table></div>${shown.length<rows.length?`<div class="toolbar" style="justify-content:center;margin-top:12px"><button class="btn" id="salesMore">Mostrar más</button></div>`:""}`;
 }
 function renderVentas() {
   if (!exigir("estadisticas.ver", "ver estadísticas")) return;
@@ -325,7 +351,7 @@ function renderVentas() {
     : fecha(cmp.start) + " al " + fecha(cmp.end) + ", hasta la misma hora";
   const todo = salesPeriod === "all";
   const compara = `<div class="sales-compare"><span>Comparar con</span><div class="seg">${salesCompares.map(([k, l]) => `<button data-sales-compare="${k}" aria-pressed="${todo ? k === "none" : salesCompare === k}"${todo && k !== "none" ? " disabled" : ""}>${l}</button>`).join("")}</div><span class="muted">${todo ? "Elige un período para comparar." : esc(rango)}</span></div>`;
-  el.innerHTML = `<div class="toolbar"><div class="rv-head" style="margin-right:auto"><h1>Ventas</h1><p class="rv-sub">Cuánto vendiste y cómo vas</p></div><div class="seg">${salesPeriods.map(([key, label]) => `<button data-sales-period="${key}" aria-pressed="${salesPeriod === key}">${label}</button>`).join("")}</div></div>${compara}${notasAviso()}${salesKpis(notes, prevNotes, cmp)}${renderSalesChart(notes, prevNotes, cmp)}<div class="dash-grid sales-pair">${renderWeekdays(notes, prevNotes, cmp)}${renderPagos(notes, prevNotes, cmp)}</div>${renderTopProducts(notes, prevNotes, cmp)}${renderSalesTable(notes)}`;
+  el.innerHTML = `<div class="toolbar"><div class="rv-head" style="margin-right:auto"><h1>Ventas</h1><p class="rv-sub">Cuánto vendiste y cómo vas</p></div><div class="seg">${salesPeriods.map(([key, label]) => `<button data-sales-period="${key}" aria-pressed="${salesPeriod === key}">${label}</button>`).join("")}</div></div>${compara}${notasAviso()}${salesKpis(notes, prevNotes, cmp)}${renderSalesChart(notes, prevNotes, cmp)}<div class="dash-grid sales-pair">${renderWeekdays(notes, prevNotes, cmp)}${renderPagos(notes, prevNotes, cmp)}</div>${renderVendedores(notes, prevNotes, cmp)}${renderTopProducts(notes, prevNotes, cmp)}${renderSalesTable(notes)}`;
   if (hadSearchFocus) { const input = $("#salesSearch"); input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
 }
 // detalle al pasar el mouse o tocar una barra: un solo cuadro flotante para toda la vista
