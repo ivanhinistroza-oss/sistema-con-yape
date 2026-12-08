@@ -21,20 +21,23 @@ function renderNotas() {
   if (!exigir("nota.ver", "ver notas")) return;
   const el = $("#v-notas");
   const focusId = document.activeElement && document.activeElement.id;
-  const notes = [...S.notes].sort((a, b) => n2(b.folio) - n2(a.folio));
+  // el vendedor (sin estadísticas) solo ve sus propias notas de hoy, igual que en «Mis ventas de hoy»
+  const soloMias = !puede("estadisticas.ver"), hoyTxt = new Date().toDateString();
+  const notes = (soloMias ? S.notes.filter(n => salesEsMia(n) && new Date(n.fecha).toDateString() === hoyTxt) : [...S.notes]).sort((a, b) => n2(b.folio) - n2(a.folio));
   const q = norm(notesQ);
   const list = notes.filter(n => !q || norm(folioTxt(n.folio) + " " + (n.cliente || "") + " " + (n.doc || "") + " " + (n.pago || "") + " " + n.items.map(i => i.nombre).join(" ")).includes(q));
-  if (!S.selNote || !S.notes.some(n => n.id === S.selNote)) S.selNote = list[0] && list[0].id;
-  const sel = S.notes.find(n => n.id === S.selNote);
+  if (!S.selNote || !notes.some(n => n.id === S.selNote)) S.selNote = list[0] && list[0].id;
+  const sel = notes.find(n => n.id === S.selNote);
   const today = new Date().toDateString();
   const todays = notes.filter(n => n.estado !== "anulada" && new Date(n.fecha).toDateString() === today);
   const valid = notes.filter(n => n.estado !== "anulada");
   el.innerHTML = `
-    <div class="toolbar"><h1 style="margin-right:auto">Notas de venta</h1><button class="btn primary" data-view="venta">+ Nueva venta</button></div>
+    <div class="toolbar"><h1 style="margin-right:auto">${soloMias ? "Mis notas de hoy" : "Notas de venta"}</h1><button class="btn primary" data-view="venta">+ Nueva venta</button></div>
     <div class="stats">
-      <div class="stat"><b>${todays.length}</b><span>Notas de hoy</span></div>
+      <div class="stat"><b>${todays.length}</b><span>${soloMias ? "Mis notas de hoy" : "Notas de hoy"}</span></div>
+      ${soloMias ? `<div class="stat"><b>${money(todays.reduce((a, n) => a + n2(n.total), 0))}</b><span>Vendí hoy</span></div>` : ""}
       ${puede("estadisticas.ver") ? `<div class="stat"><b>${money(todays.reduce((a, n) => a + n2(n.total), 0))}</b><span>Vendido hoy</span></div>` : ""}
-      <div class="stat"><b>${valid.length}</b><span>Notas emitidas${notasDesde ? ` (${NOTAS_DIAS} días)` : ""}</span></div>
+      ${soloMias ? "" : `<div class="stat"><b>${valid.length}</b><span>Notas emitidas${notasDesde ? ` (${NOTAS_DIAS} días)` : ""}</span></div>`}
       ${puede("estadisticas.ver") ? `<div class="stat"><b>${money(valid.reduce((a, n) => a + n2(n.total), 0))}</b><span>Total vendido${notasDesde ? ` (${NOTAS_DIAS} días)` : ""}</span></div>` : ""}
     </div>
     ${notasAviso()}
