@@ -1,4 +1,4 @@
-const CACHE_NAME = "mostrador-yapes-20261207a";
+const CACHE_NAME = "mostrador-yapes-20261207b";
 // librerías de Firebase: se guardan para poder abrir la app sin internet
 const SDK_ORIGIN = "https://www.gstatic.com";
 const APP_FILES = [

@@ -31,3 +31,22 @@ function renderAll() {
   else renderNotas();
 }
 
+
+// ---- Menú: «Ingreso de mercadería» plegable (se recuerda en este equipo) ----
+let ingresoAbierto = (() => { try { return localStorage.getItem("mostrador.menu.ingreso") === "abierto"; } catch { return false; } })();
+function pintarIngresoMenu() {
+  const nav = document.querySelector("nav.tabs"), b = $("#ingresoToggle");
+  if (!nav || !b) return;
+  nav.classList.toggle("sub-cerrado", !ingresoAbierto);
+  const txt = (ingresoAbierto ? "Ocultar" : "Mostrar") + " Ingreso de mercadería";
+  b.setAttribute("aria-expanded", String(ingresoAbierto));
+  b.setAttribute("aria-label", txt);
+  b.title = txt;
+}
+$("#ingresoToggle").addEventListener("click", e => {
+  e.stopPropagation();
+  ingresoAbierto = !ingresoAbierto;
+  try { localStorage.setItem("mostrador.menu.ingreso", ingresoAbierto ? "abierto" : "cerrado"); } catch {}
+  pintarIngresoMenu();
+});
+pintarIngresoMenu();

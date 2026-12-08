@@ -1439,3 +1439,18 @@ nav.tabs button.tab-sub{margin-right:0;max-width:calc(100% - 22px)}
 @media (min-width:1100px){#v-venta .sale{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
 #v-venta .sale-pay-opts{grid-template-columns:repeat(auto-fit,minmax(124px,1fr));gap:7px}#v-venta .sale-pay-opts button{font-size:14px;gap:6px;padding:8px 6px;white-space:nowrap}#v-venta .sale-pay-opts button i{font-size:17px}
 @media (max-width:520px){#v-venta #d-scan{width:56px;flex:none;padding:0;justify-content:center;font-size:0;gap:0}#v-venta #d-scan svg{width:24px;height:24px;margin:0}}
+
+/* ---- Menú: «Ingreso de mercadería» plegable ---- */
+nav.tabs{position:relative}
+nav.tabs > button[data-view="inventario"]{padding-right:46px}
+nav.tabs > button.tab-toggle.tab-toggle{position:absolute;top:0;right:4px;z-index:1;display:grid;place-items:center;width:38px;height:42px;min-height:0;margin:0;padding:0;border:0;border-radius:10px;background:transparent;box-shadow:none;color:rgb(255 255 255 / .6);cursor:pointer}
+nav.tabs > button.tab-toggle.tab-toggle::before,nav.tabs > button.tab-toggle.tab-toggle::after{content:none}
+nav.tabs > button.tab-toggle.tab-toggle svg{box-sizing:content-box;width:18px;height:18px;padding:5px;border-radius:8px;background:rgb(255 255 255 / .08)!important;color:inherit;stroke-width:2.2;transition:transform .2s,background .15s}
+nav.tabs > button.tab-toggle.tab-toggle:hover{color:#fff;background:transparent}
+nav.tabs > button.tab-toggle.tab-toggle:hover svg{background:rgb(255 255 255 / .18)!important}
+nav.tabs > button.tab-toggle.tab-toggle:focus-visible{outline:2px solid var(--menta,#3ddc97);outline-offset:-2px}
+nav.tabs > button.tab-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}
+nav.tabs > button.tab-toggle:has(+ .tab-sub[hidden]){display:none}
+nav.tabs.sub-cerrado > button.tab-sub:not([aria-selected="true"]){display:none}
+@media (prefers-reduced-motion:reduce){nav.tabs > button.tab-toggle svg{transition:none}}
+@media (max-width:899px){nav.tabs > button.tab-toggle.tab-toggle{height:46px}}
