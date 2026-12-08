@@ -50,3 +50,7 @@ $("#ingresoToggle").addEventListener("click", e => {
   pintarIngresoMenu();
 });
 pintarIngresoMenu();
+
+// Sin zoom dentro de la app: el iPhone ignora user-scalable=no, así que se frenan los gestos de pellizco
+["gesturestart", "gesturechange"].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
+document.addEventListener("touchmove", e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });

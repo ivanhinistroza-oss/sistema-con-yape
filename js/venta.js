@@ -53,6 +53,37 @@ function montosRapidos(total) {
   [10, 20, 50, 100, 200].forEach(b => { const v = Math.ceil(total / b) * b; if (v > total && !out.includes(v) && out.length < 4) out.push(v); });
   return out.sort((a, b) => a - b);
 }
+// ---------- barra flotante: el último producto, el total y «Emitir venta» siempre a mano ----------
+let saleUltimoNombre = "", saleFloatPrevItems = draft.items.length, saleFloatObs = null;
+function saleFloatHtml(total, pagoInvalido, recibidoValido) {
+  if (!draft.items.length) { saleFloatPrevItems = 0; return ""; }
+  const hayCant = draft.items.some(i => n2(i.cant) > 0);
+  const listo = hayCant && !pagoInvalido;
+  const falta = !hayCant ? "Revisa las cantidades" : recibidoValido ? "Falta efectivo" : "Falta el monto";
+  const ultimo = draft.items.find(i => i.nombre === saleUltimoNombre) || draft.items[draft.items.length - 1];
+  const n = draft.items.length, unidades = draft.items.reduce((a, i) => a + n2(i.cant), 0);
+  const nuevo = n > saleFloatPrevItems; saleFloatPrevItems = n;
+  return `<div class="sale-float${nuevo ? " pop" : ""}" id="d-float" role="region" aria-label="Resumen de la venta">
+    <button type="button" class="sale-float-info" data-float-ver title="Ver la venta completa">
+      <span class="sale-float-count" aria-hidden="true">${n}</span>
+      <span class="sale-float-copy"><b>${esc(ultimo.nombre)}</b><small>${n} ${n === 1 ? "producto" : "productos"} · ${qty(unidades)} und</small></span>
+    </button>
+    <button type="button" class="sale-float-emit${listo ? "" : " falta"}" data-float-emit><span>${listo ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Emitir venta` : esc(falta)}</span><b>${money(total)}</b></button>
+  </div>`;
+}
+// la barra se esconde cuando el botón «Emitir venta» de abajo ya se ve en pantalla
+function saleFloatObservar() {
+  if (saleFloatObs) { saleFloatObs.disconnect(); saleFloatObs = null; }
+  const bar = $("#d-float"), emit = $("#v-venta .sale-actions");
+  if (!bar || !emit || !("IntersectionObserver" in window)) return;
+  saleFloatObs = new IntersectionObserver(([en]) => bar.classList.toggle("oculta", en.isIntersecting), { threshold: 0.6 });
+  saleFloatObs.observe(emit);
+}
+function saleIrA(sel) {
+  const el = $(sel); if (!el) return;
+  el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+  if (el.matches("input")) setTimeout(() => el.focus({ preventScroll: true }), 350);
+}
 function renderVenta() {
   const el = $("#v-venta");
   const focusId = document.activeElement && document.activeElement.id;
@@ -117,7 +148,9 @@ function renderVenta() {
         </div>
         <details class="sale-preview"><summary>Vista previa de la nota</summary>${ticketHtml({ folio: nextFolio(), fecha: new Date().toISOString(), cliente: draft.cliente, doc: draft.doc, obs: draft.obs, pago: draft.pago || PAGO_INICIAL, recibido: esEfectivo && recibidoValido ? recibido : null, vuelto: esEfectivo && recibidoValido && vuelto >= 0 ? vuelto : null, items: draft.items.filter(i => n2(i.cant) > 0), total }, true)}</details>
       </section>
-    </div>`;
+    </div>
+    ${saleFloatHtml(total, pagoInvalido, recibidoValido)}`;
+  saleFloatObservar();
   if (focusId && document.getElementById(focusId)) { const i = document.getElementById(focusId); i.focus(); try { i.setSelectionRange(caret, caret); } catch {} }
 }
 // buscador de productos de Nueva venta y de Cotizaciones
@@ -155,6 +188,7 @@ function addLine(p, variant) {
   const ex = draft.items.find(i => i.productId === p.id && i.variantId === (variant&&variant.id));
   if (ex) ex.cant = n2(ex.cant) + 1;
   else draft.items.push(itemFromProduct(p, variant));
+  saleUltimoNombre = (ex || draft.items[draft.items.length - 1]).nombre;
   salePickProductId = null; pickQ = ""; saveDraft(); renderVenta(); $("#d-pick").focus();
 }
 $("#v-venta").addEventListener("click", async e => {
@@ -172,6 +206,12 @@ $("#v-venta").addEventListener("click", async e => {
   if (t.id === "d-scan") return abrirEscaner(ventaCodigo, "Apunta la cámara a cada producto. Se agregan solos; toca Listo al terminar.");
   if (t.id === "d-clear") { draft = blankDraft(); saveDraft(); return renderVenta(); }
   if (t.id === "d-emit") return emitNote(t);
+  if (t.hasAttribute("data-float-ver")) return saleIrA("#v-venta .sale-checkout");
+  if (t.hasAttribute("data-float-emit")) {
+    const emit = $("#d-emit");
+    if (emit && !emit.disabled) return emitNote(emit);
+    return saleIrA(draft.items.some(i => n2(i.cant) > 0) && $("#d-recibido") ? "#d-recibido" : "#v-venta .sale-cart-lines");
+  }
 });
 $("#v-venta").addEventListener("input", e => {
   const t = e.target;

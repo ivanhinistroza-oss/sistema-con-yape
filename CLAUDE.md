@@ -21,3 +21,9 @@
 - Botón `#ingresoToggle` (flechita) en la fila de Inventario, en `mostrador.html`; lógica al final de `js/navegacion.js`, estilos al final de `css/estilos.css`.
 - Estado en localStorage `mostrador.menu.ingreso` ("abierto"/"cerrado"); por defecto cerrado. Cerrado = clase `sub-cerrado` en `nav.tabs`, pero la subopción se ve igual si es la pantalla activa.
 - El clic general de `inventario.js` solo navega si el botón tiene `data-view`, así que la flecha no cambia de pantalla. Se oculta sola si el usuario no tiene permiso de ingreso (`:has(+ .tab-sub[hidden])`).
+
+## Celular sin zoom + barra flotante de venta (2026-12-08)
+- Zoom bloqueado: viewport con `maximum-scale=1, user-scalable=no`, cajas de texto a 16px en celular (iPhone no hace zoom al tocarlas) y al final de `js/navegacion.js` se frenan `gesturestart`/pellizco (iPhone ignora user-scalable).
+- Computadora: `main.wrap` sin max-width y con padding lateral que centra ~1320px en el espacio a la derecha del menú (todas las pantallas).
+- Nueva venta en celular (≤620px): cabecera apilada, catálogo y carrito sin scroll interno, fila del carrito con el nombre arriba.
+- Barra flotante `#d-float` (`saleFloatHtml` / `saleFloatObservar` en `js/venta.js`): sale al haber productos, muestra el último agregado (`saleUltimoNombre`), cantidad, y botón «Emitir venta» + total. Si falta el monto dice «Falta el monto» y lleva a `#d-recibido`. Un IntersectionObserver la esconde (`.oculta`) cuando `.sale-actions` se ve.
