@@ -1569,3 +1569,10 @@ a.install-app{display:block;text-decoration:none}a.install-app[hidden]{display:n
 .split-yape.ok{border-style:solid}
 .split-hint{margin:6px 0 0;color:var(--warn);font-size:13px;font-weight:600}
 @media (max-width:420px){.split-pay{grid-template-columns:minmax(0,1fr)}}
+.split-pay .split-tit{display:inline-flex;align-items:center;gap:6px}
+.split-ic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.split-ef .split-ic{color:var(--cobrar)}
+.split-yape .split-ic{color:#7a2696}
+#v-venta .split-ef .cash-input em{left:12px;font-size:17px}
+#v-venta #d-parte-ef{width:100%;height:58px;padding:0 12px 0 44px;border:2px solid var(--cobrar);border-radius:12px;background:var(--surface);color:var(--fg);font:700 20px var(--f-mono)}
+#v-venta #d-parte-ef:focus{outline:0;box-shadow:0 0 0 4px color-mix(in srgb,var(--cobrar) 22%,transparent)}
