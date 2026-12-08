@@ -1,4 +1,4 @@
-const CACHE_NAME = "mostrador-yapes-20261208f";
+const CACHE_NAME = "mostrador-yapes-20261208g";
 // librerías de Firebase: se guardan para poder abrir la app sin internet
 const SDK_ORIGIN = "https://www.gstatic.com";
 const APP_FILES = [
@@ -64,6 +64,7 @@ self.addEventListener("fetch", event => {
   const url = new URL(request.url);
   const sdk = url.origin === SDK_ORIGIN && url.pathname.startsWith("/firebasejs/");
   const lector = /^https:\/\/(cdn|fastly)\.jsdelivr\.net$/.test(url.origin) && /^\/npm\/(barcode-detector|zxing-wasm|qrcode)@/.test(url.pathname);
+  if (/\.apk$/.test(url.pathname)) return; // la app de Android se baja siempre directo, nunca de la copia guardada
   if (request.method !== "GET" || (url.origin !== self.location.origin && !sdk && !lector)) return;
   // la página, sus estilos y su código: primero la red (para recibir cambios), sin internet la copia guardada
   if (request.mode === "navigate" || (url.origin === self.location.origin && /\.(?:html|js|css)$/.test(url.pathname))) {

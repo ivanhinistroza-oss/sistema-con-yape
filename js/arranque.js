@@ -183,3 +183,8 @@ window.addEventListener("appinstalled", () => {
   if (typeof yapePedirDirecto !== "function") return;
   yapePedirDirecto().then(r => { if (r !== "default") store.set(YAPE_AVISOS_OFRECIDOS, true); });
 });
+
+// botón «Descargar app para Android»: solo en celulares Android que la abren desde el navegador
+const enAppAndroid = () => document.referrer.startsWith("android-app://") || isInstalled();
+const esAndroid = /Android/i.test(navigator.userAgent);
+{ const b = $("#apkApp"); if (b) b.hidden = !esAndroid || enAppAndroid(); }

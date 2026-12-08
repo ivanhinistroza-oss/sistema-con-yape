@@ -39,6 +39,7 @@ function renderFbLogin(modo = "entrar", error = "", email = "", aviso = "") {
     <button class="btn primary" type="submit">${crear ? "Crear cuenta" : "Entrar"}</button>
     <button class="btn" type="button" id="fbSwitch">${crear ? "Ya tengo cuenta" : "Crear cuenta nueva"}</button>
     ${crear ? "" : '<button class="btn ghost" type="button" id="fbReset">Olvidé mi contraseña</button>'}
+    ${!crear && /Android/i.test(navigator.userAgent) && !document.referrer.startsWith("android-app://") && !matchMedia("(display-mode: standalone)").matches ? '<a class="btn ghost auth-apk" href="./app/sistema-con-yape.apk" download>📲 Descargar app para Android</a>' : ""}
   </form>`);
   const form = $("#fbAuth");
   $("#fbSwitch").onclick = () => renderFbLogin(crear ? "entrar" : "crear", "", form.email.value);

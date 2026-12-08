@@ -34,3 +34,11 @@
 - `yapeOfrecerAvisos()` (final de `js/yapes.js`, llamado desde `renderApp` en `js/base.js`): la primera vez que se abre la app instalada (display-mode standalone) y el permiso está en "default", muestra `#avisosDlg`. «Activar avisos» despierta el audio, deja el sonido prendido y pide el permiso (el navegador exige un toque). Se marca `mostrador.avisosOfrecidos` con cualquier respuesta. `yapeOfrecerAvisos(true)` lo fuerza para probar.
 - Cartel rojo «El celular de Yape no se reporta»: se le quitaron los pasos de datos móviles a pedido de Iván (2026-12-08). Causa probable del falso «no se reporta» con datos: Yape Captador usa WorkManager con red CONNECTED y Android bloquea la red en segundo plano con datos restringidos.
 - Cambio: ahora se pide el permiso directo, sin ventana previa: en `appinstalled` (final de `js/arranque.js`) y al abrir la app instalada (`yapePedirDirecto`). La ventana `#avisosDlg` solo sale si el navegador no pudo preguntar (iPhone/Firefox exigen un toque).
+
+## App de Android (APK) (2026-12-08)
+- Proyecto: `C:\Users\IVAN\Desktop\sistema-con-yape-android` (Trusted Web Activity con `androidbrowserhelper` 2.5.0; abre `mostrador.html` en Chrome a pantalla completa, así siguen los avisos y el sonido). Paquete `pe.tienda.sistemaconyape`.
+- Compilar: `JAVA_HOME=C:\Users\IVAN\.yape-build\jdk\jdk-17.0.21.1+2`, en esa carpeta `gradlew.bat assembleRelease`. SDK en `C:\Users\IVAN\.yape-build\sdk`.
+- Firma: `C:\Users\IVAN\.yape-build\sistema-con-yape.keystore` + `sistema-con-yape-firma.properties` (NO subir, NO mostrar la clave; sin esa llave las versiones nuevas no se instalan encima). Huella SHA-256: 4F:B1:8D:27:4D:AC:D7:35:C7:88:7D:09:E9:CA:74:7A:EA:ED:DC:48:8E:B3:D2:11:36:57:BC:55:14:CD:4C:51.
+- Publicada en `app/sistema-con-yape.apk` (el sw.js no la guarda en caché). Botón «Descargar app para Android» al final del menú (`#apkApp`, `js/arranque.js`) y en la pantalla de entrada con correo (`js/cuentas.js`), solo en Android y fuera de la app.
+- Pendiente: sin `https://ivanhinistroza-oss.github.io/.well-known/assetlinks.json` la app muestra una barrita con la dirección arriba. Hace falta el repo público `ivanhinistroza-oss.github.io` (pedir permiso a Iván).
+- La página casi nunca obliga a recompilar: los cambios de la web llegan solos a la app.

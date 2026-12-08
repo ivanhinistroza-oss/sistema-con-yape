@@ -1557,3 +1557,5 @@ body:has(#v-venta:not([hidden]) .sale-float:not(.oculta)) .toast{bottom:calc(100
 .avisos-botones{display:grid;gap:8px;margin-top:16px}
 .avisos-botones .btn{min-height:50px;font-size:17px;justify-content:center}
 .avisos-botones .btn.primary{background:linear-gradient(135deg,#7a2696,#4a0e5c);border-color:transparent;color:#fff;font-weight:800}
+a.install-app{display:block;text-decoration:none}a.install-app[hidden]{display:none}
+.auth-apk{justify-content:center;text-decoration:none}
