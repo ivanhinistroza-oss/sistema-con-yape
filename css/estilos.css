@@ -1521,3 +1521,28 @@ body:has(#v-venta:not([hidden]) .sale-float:not(.oculta)) .toast{bottom:calc(100
   #v-venta .sale-emit{min-width:0;flex-wrap:wrap;row-gap:4px;font-size:17px}
   #v-venta .sale-emit b{font-size:15px}
 }
+/* celular: búsqueda de productos más corta para llegar rápido al cobro */
+@media (max-width:620px){
+  /* cabecera: solo el número de nota y el estado de la caja (el título ya está arriba) */
+  .sale-heading{flex-direction:row;align-items:center;margin-bottom:10px;padding:8px 12px;border-radius:12px}
+  .sale-heading>div:first-child{display:none}
+  .sale-heading-meta{flex:1}
+  #v-venta .sale{gap:12px}
+  #v-venta .sale-catalog{gap:8px;padding:12px}
+  .sale-catalog .sale-section-head p{display:none}
+  .sale-catalog .sale-section-head .sale-section-icon{width:30px;height:30px;font-size:17px;border-radius:9px}
+  .sale-catalog .sale-section-head h2{font-size:17px}
+  #v-venta .sale-search-row{margin:0 0 4px}
+  #v-venta .sale-search>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  /* lista de productos en filas bajas, dentro de una caja corta que se desliza sola */
+  .sale-products-grid{max-height:228px;overflow:auto;overscroll-behavior:contain;gap:6px;padding:2px;border-radius:12px}
+  .sale-product-card{grid-template-columns:36px minmax(0,1fr) 26px;min-height:0;gap:9px;padding:7px 9px}
+  .sale-product-card .thumb,.sale-product-placeholder{width:36px;height:36px;border-radius:8px;font-size:16px}
+  .sale-product-copy{display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 8px}
+  .sale-product-copy b{flex:1 0 100%}
+  .sale-product-copy b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sale-product-copy small{font-size:11px}
+  .sale-product-copy strong{font-size:12.5px}
+  .sale-product-add{width:26px;height:26px}
+  .sale-variants{max-height:240px;overflow:auto}
+}

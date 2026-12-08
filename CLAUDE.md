@@ -28,3 +28,4 @@
 - Nueva venta en celular (≤620px): cabecera apilada, catálogo y carrito sin scroll interno, fila del carrito con el nombre arriba.
 - Barra flotante `#d-float` (`saleFloatHtml` / `saleFloatObservar` en `js/venta.js`): sale al haber productos, muestra el último agregado (`saleUltimoNombre`), cantidad, y botón «Emitir venta» + total. Si falta el monto dice «Falta el monto» y lleva a `#d-recibido`. Un IntersectionObserver la esconde (`.oculta`) cuando `.sale-actions` se ve.
 - Celular: el «Emitir venta» de abajo va a todo el ancho y «Vaciar» debajo (antes el botón con el total era más ancho que la pantalla y corría la página de lado).
+- Celular (≤620px): búsqueda de productos compacta — cabecera solo con folio/caja, sin textos de ayuda, productos en filas bajas dentro de una caja de 228px que se desliza sola. El carrito empieza a ~630px en vez de ~1540px.
