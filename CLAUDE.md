@@ -27,3 +27,4 @@
 - Computadora: `main.wrap` sin max-width y con padding lateral que centra ~1320px en el espacio a la derecha del menú (todas las pantallas).
 - Nueva venta en celular (≤620px): cabecera apilada, catálogo y carrito sin scroll interno, fila del carrito con el nombre arriba.
 - Barra flotante `#d-float` (`saleFloatHtml` / `saleFloatObservar` en `js/venta.js`): sale al haber productos, muestra el último agregado (`saleUltimoNombre`), cantidad, y botón «Emitir venta» + total. Si falta el monto dice «Falta el monto» y lleva a `#d-recibido`. Un IntersectionObserver la esconde (`.oculta`) cuando `.sale-actions` se ve.
+- Celular: el «Emitir venta» de abajo va a todo el ancho y «Vaciar» debajo (antes el botón con el total era más ancho que la pantalla y corría la página de lado).

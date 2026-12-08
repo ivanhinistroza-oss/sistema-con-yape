@@ -1482,7 +1482,7 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:10
   .sale-cart-lines .line-head{grid-template-columns:64px 84px minmax(0,1fr) 34px;padding-top:0}
   .sale-cart-lines .line-head>span:first-child{display:none}
   .sale-cart-lines .line-head>span{text-align:center!important}
-  .sale-cart-lines .line-head .sub{display:block;text-align:right!important}
+  .sale-cart-lines .line-head .sub{display:block;grid-column:auto;text-align:right!important}
   .sale-cart-lines .line-head .sub::before{content:""}
   .sale-cart-lines .line .x{height:40px;font-size:22px}
 }
@@ -1513,3 +1513,11 @@ body:has(#v-venta:not([hidden]) .sale-float:not(.oculta)) .toast{bottom:calc(100
   .sale-float-emit{min-width:110px;padding:0 12px;font-size:15px}
 }
 @media (prefers-reduced-motion:reduce){.sale-float{transition:none}.sale-float.pop{animation:none}}
+/* celular: el «Emitir venta» de abajo a todo el ancho y «Vaciar» debajo, sin salirse de la pantalla */
+@media (max-width:620px){
+  #v-venta .sale-actions{grid-template-columns:minmax(0,1fr);gap:8px}
+  #v-venta .sale-actions .r{order:-1;min-width:0}
+  #v-venta .sale-actions #d-clear{justify-self:center;min-height:40px}
+  #v-venta .sale-emit{min-width:0;flex-wrap:wrap;row-gap:4px;font-size:17px}
+  #v-venta .sale-emit b{font-size:15px}
+}
