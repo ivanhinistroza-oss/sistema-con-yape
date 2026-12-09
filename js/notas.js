@@ -57,7 +57,7 @@ function renderNotas() {
             <button class="btn primary" id="n-print" ${puede("nota.imprimir") ? "" : "hidden"}>Imprimir ticket</button>
             <button class="btn" id="n-copy" ${puede("nota.imprimir") ? "" : "hidden"}>Copiar texto</button>
             <button class="btn" id="n-dl" ${puede("nota.imprimir") ? "" : "hidden"}>Descargar .txt</button>
-            ${sel.estado !== "anulada" && puede("nota.anular") ? `<button class="btn danger" id="n-void">Anular y devolver stock</button>` : ""}
+            ${puedeAnular(sel) ? `<button class="btn danger" id="n-void">Anular y devolver stock</button>` : ""}
           </div>` : ""}
       </div>
     </div>`;
@@ -84,10 +84,16 @@ $("#v-notas").addEventListener("click", async e => {
   }
   if (t.id === "n-dl" && sel) return saveFile(folioTxt(sel.folio) + ".txt", ticketText(sel));
   if (t.id === "n-void" && sel) {
-    if (!exigir("nota.anular", "anular notas")) return;
+    const propia = !puede("nota.anular"); // vendedor: solo sus ventas de hoy
+    if (propia ? !puedeAnular(sel) : !exigir("nota.anular", "anular notas")) return;
+    if (propia && !navigator.onLine) return toast("Para anular una venta necesitas internet.");
     if (!t.classList.contains("armed")) { t.classList.add("armed"); t.textContent = "Confirmar anulación"; return; }
     t.disabled = true;
     try {
+      if (propia) {
+        await fb.F.rpc("anular_venta_propia", { negocio: fb.negocioId, operacion: crypto.randomUUID(), nota: sel.id });
+        return toast("Nota anulada; el stock se devolvió al inventario");
+      }
       await flushPendingStock();
       if (usaTransacciones()) await fbMovimiento({ deltas: deltasDe(sel.items, +1), anular: sel });
       else {
@@ -100,7 +106,16 @@ $("#v-notas").addEventListener("click", async e => {
         }
       }
       toast("Nota anulada; el stock se devolvió al inventario");
-    } catch (err) { toast(err.aviso || "No se pudo anular; no se cambió nada. " + failMsg(err)); t.disabled = false; }
+    } catch (err) { toast(err.aviso || (propia && err.message && !/fetch|network/i.test(err.message) ? err.message : "No se pudo anular; no se cambió nada. " + failMsg(err))); t.disabled = false; }
   }
 });
 
+
+// El vendedor puede anular sus propias ventas de hoy (hora de Lima); el servidor lo vuelve a revisar
+// (función anular_venta_propia). El administrador anula cualquiera.
+const diaLima = d => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" }).format(new Date(d));
+function puedeAnular(n) {
+  if (!n || n.estado === "anulada") return false;
+  if (puede("nota.anular")) return true;
+  return usaTransacciones() && puede("venta.crear") && !!n.vendedorId && n.vendedorId === sessionId && diaLima(n.fecha) === diaLima(Date.now());
+}
