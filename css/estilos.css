@@ -1233,6 +1233,9 @@ nav.tabs button.tab-sub[aria-selected="true"]::before{border-color:var(--accent)
 .yape-entrar{max-width:460px;padding:20px;display:grid;gap:10px}
 .yape-nombres{display:flex;flex-wrap:wrap;gap:8px}
 .yape-nombres .btn{min-height:48px;padding:10px 18px;font-size:15px}
+.yape-nombres .btn small{display:block;font-size:12px;font-weight:500;color:var(--muted)}
+.yape-tiendas{flex-wrap:wrap}
+.yape-estado-lista{margin:6px 0;padding-left:20px}
 .yape-pin{display:grid;gap:10px}
 .yape-pin .f{display:grid;gap:5px}.yape-pin .f>span{font-size:13px;font-weight:600}
 .yape-pin input{min-height:46px;padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--fg);font:600 20px var(--f-mono);letter-spacing:.3em}
