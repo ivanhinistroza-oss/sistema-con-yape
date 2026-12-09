@@ -924,7 +924,12 @@ body{height:100dvh;overflow:hidden}
 .rc-dif.cuadra{background:color-mix(in srgb,var(--rs-ok) 14%,var(--surface));color:var(--rs-ok)}
 .rc-dif.falta{background:var(--bad-soft);color:var(--bad)}
 .rc-dif.sobra{background:var(--warn-soft);color:var(--warn)}
-.rc-dif.cuadra::before{content:"✓ "}
+.rc-dif.cuadra{display:flex;align-items:center;gap:10px;border:1.5px solid color-mix(in srgb,var(--rs-ok) 45%,transparent);font-size:16px}
+.rc-dif.cuadra::before{content:"✓";display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:50%;background:var(--rs-ok);color:#fff;font-size:15px;font-weight:800}
+.caja-lines .caja-sec{font-weight:700;color:var(--fg)}
+.caja-lines .caja-sec small{font-weight:400;color:var(--muted);font-size:12px}
+.rc .caja-lines .caja-sec{background:color-mix(in srgb,var(--fg) 4%,var(--surface));padding:8px 14px}
+.caja-otros{margin-top:4px;opacity:.92}
 .rc-dif.falta::before,.rc-dif.sobra::before{content:"! "}
 .rc textarea{border-radius:12px}
 .rc .caja-actions .btn{padding:11px 22px;border-radius:999px;font-size:15px}

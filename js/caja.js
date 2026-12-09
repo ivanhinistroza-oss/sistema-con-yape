@@ -21,7 +21,7 @@ function cajaResumen(c) {
 }
 function cajaDifTxt(d) {
   d = round2(d);
-  return d === 0 ? "Cuadra" : d < 0 ? "Faltan " + money(-d) : "Sobran " + money(d);
+  return d === 0 ? "Efectivo cuadra" : d < 0 ? "Faltan " + money(-d) : "Sobran " + money(d);
 }
 function cajaTicketHtml(c) {
   const tr = (a, b, cls = "") => `<div class="tr ${cls}"><span>${esc(a)}</span><span>${esc(b)}</span></div>`;
@@ -76,12 +76,18 @@ function renderCaja() {
           <div class="stat rc-stat rs-b"><span class="rs-stat-icon">${rsIcon("reloj")}</span><span class="rc-stat-body"><span>Abrió ${esc(abierta.abiertaPorNombre || "")}</span><b>${fmtDate(abierta.abiertaEn)}</b></span></div>
           <div class="stat rc-stat rs-c"><span class="rs-stat-icon">${rsIcon("recibo")}</span><span class="rc-stat-body"><span>Ventas desde la apertura</span><b class="num">${res.ventasCount}</b></span></div>
         </div>
-        ${ver ? `<div class="caja-lines">
-          ${res.pagos.map(d => `<div class="tr"><span><i class="sw" style="background:${pagoColor(d.label)}"></i>${esc(d.label)} <span class="muted">(${d.count})</span></span><span class="num">${money(d.total)}</span></div>`).join("") || `<p class="muted">Aún no hay ventas en esta caja.</p>`}
+        ${ver ? `<div class="caja-lines caja-ef">
+          <div class="tr caja-sec"><span><i class="sw" style="background:${pagoColor(PAGO_INICIAL)}"></i>Efectivo en caja</span></div>
+          <div class="tr"><span>Monto inicial</span><span class="num">${money(abierta.montoInicial)}</span></div>
+          <div class="tr"><span>Ventas en efectivo <span class="muted">(${(res.pagos.find(d => d.label === PAGO_INICIAL) || { count: 0 }).count})</span></span><span class="num">${money(res.efectivo)}</span></div>
           <div class="tr caja-total"><span>Efectivo esperado en caja</span><span class="num">${money(res.esperado)}</span></div>
         </div>` : `<p class="muted">Cuenta el efectivo de la caja y escribe el total. El resultado aparece al cerrar.</p>`}
         <label class="f"><span>Efectivo contado</span><input type="text" inputmode="decimal" id="c-contado" value="${esc(cajaForm.contado)}" placeholder="0.00" autocomplete="off"></label>
         ${ver ? `<p class="muted" id="c-dif" aria-live="polite"></p>` : ""}
+        ${ver ? (() => { const otros = res.pagos.filter(d => d.label !== PAGO_INICIAL); return otros.length ? `<div class="caja-lines caja-otros">
+          <div class="tr caja-sec"><span>Cobrado por otros medios</span><small>No entra a la caja</small></div>
+          ${otros.map(d => `<div class="tr"><span><i class="sw" style="background:${pagoColor(d.label)}"></i>${esc(d.label)} <span class="muted">(${d.count})</span></span><span class="num">${money(d.total)}</span></div>`).join("")}
+        </div>` : ""; })() : ""}
         <label class="f"><span>Observaciones</span><textarea id="c-obs" rows="2" placeholder="Opcional">${esc(cajaForm.obs)}</textarea></label>
         <div class="caja-actions"><button class="btn primary" id="c-cerrar">Cerrar caja</button></div>
       </div>` : `
@@ -184,6 +190,6 @@ function cajaDifActualizar(res) {
   const out = $("#c-dif"); if (!out || !res) return;
   const contado = cajaMonto(cajaForm.contado);
   const d = contado === null ? null : round2(contado - res.esperado);
-  out.textContent = d === null ? "" : cajaDifTxt(d);
+  out.textContent = d === null ? "" : d === 0 ? "El efectivo cuadra" : (d < 0 ? "Falta efectivo: " + money(-d) : "Sobra efectivo: " + money(d));
   out.className = "rc-dif" + (d === null ? "" : d === 0 ? " cuadra" : d < 0 ? " falta" : " sobra");
 }
