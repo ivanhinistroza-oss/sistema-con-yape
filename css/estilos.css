@@ -1616,3 +1616,25 @@ a.install-app{display:block;text-decoration:none}a.install-app[hidden]{display:n
 #v-venta .split-ef .cash-input em{left:12px;font-size:17px}
 #v-venta #d-parte-ef{width:100%;height:58px;padding:0 12px 0 44px;border:2px solid var(--cobrar);border-radius:12px;background:var(--surface);color:var(--fg);font:700 20px var(--f-mono)}
 #v-venta #d-parte-ef:focus{outline:0;box-shadow:0 0 0 4px color-mix(in srgb,var(--cobrar) 22%,transparent)}
+
+/* Caja: ventas por vendedora (se abre cada una para ver sus ventas) */
+.caja-vend{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.caja-vend-tit{font-weight:700;padding:8px 14px;background:color-mix(in srgb,var(--fg) 4%,var(--surface))}
+.caja-vend-item{border-top:1px solid var(--line)}
+.caja-vend-item summary{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;list-style:none}
+.caja-vend-item summary::-webkit-details-marker{display:none}
+.caja-vend-item summary::before{content:"▸";color:var(--muted);transition:transform .15s}
+.caja-vend-item[open] summary::before{transform:rotate(90deg)}
+.caja-vend-nom{flex:1;min-width:0;overflow-wrap:anywhere}
+.caja-vend-item .num{font-family:var(--f-mono);white-space:nowrap}
+.caja-vend-pagos{display:flex;flex-wrap:wrap;gap:6px 16px;padding:0 14px 8px 34px;font-size:13px;color:var(--muted)}
+.caja-vend-pagos b{color:var(--fg);font-weight:600}
+.caja-vend-pagos .sw{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
+.caja-vend-tabla{width:calc(100% - 28px);margin:0 14px 12px;border-collapse:collapse;font-size:13px}
+.caja-vend-tabla th{text-align:left;font-weight:600;color:var(--muted);font-size:12px;padding:4px 6px;border-bottom:1px solid var(--line)}
+.caja-vend-tabla td{padding:5px 6px;border-bottom:1px dashed var(--line)}
+.caja-vend-tabla .num{text-align:right;white-space:nowrap}
+.caja-vend-tabla tr.anulada td{color:var(--muted);text-decoration:line-through}
+.caja-vend-tabla td:nth-child(-n+2),.caja-vend-tabla th{white-space:nowrap}
+.caja-vend-tabla td:nth-child(3){width:100%}
+.caja-vend-tabla td,.caja-vend-tabla th{overflow-wrap:normal;word-break:normal;padding-left:4px;padding-right:4px}

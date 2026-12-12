@@ -17,7 +17,38 @@ function cajaResumen(c) {
   return {
     pagos, efectivo, esperado: round2(n2(c.montoInicial) + efectivo),
     ventasCount: ok.length, ventasTotal: round2(ok.reduce((a, n) => a + n2(n.total), 0)), anuladas: notes.length - ok.length,
+    vendedores: cajaVendedores(notes),
   };
+}
+// detalle por vendedora: cuántas ventas, cuánto, por qué medio y cada venta (hora, nota, pago, total)
+const cajaHora = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" }); };
+function cajaVendedores(notes) {
+  const grupos = new Map();
+  [...notes].sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))).forEach(n => {
+    const nombre = String(n.vendedorNombre || "").trim() || "Sin nombre";
+    const g = grupos.get(nombre) || { nombre, notas: [] };
+    g.notas.push(n); grupos.set(nombre, g);
+  });
+  return [...grupos.values()].map(g => {
+    const ok = g.notas.filter(n => n.estado !== "anulada");
+    return {
+      nombre: g.nombre, count: ok.length, total: round2(ok.reduce((a, n) => a + n2(n.total), 0)),
+      anuladas: g.notas.length - ok.length, pagos: pagoResumen(g.notas),
+      ventas: g.notas.map(n => ({ folio: n.folio, fecha: n.fecha, pago: n.pago || PAGO_SIN_DATO, total: round2(n2(n.total)), anulada: n.estado === "anulada" })),
+    };
+  }).sort((a, b) => b.total - a.total);
+}
+function cajaVendedoresHtml(vs) {
+  if (!vs || !vs.length) return "";
+  return `<div class="caja-vend">
+    <div class="caja-vend-tit">Ventas por vendedora</div>
+    ${vs.map(v => `<details class="caja-vend-item">
+      <summary><span class="caja-vend-nom">${esc(v.nombre)} <span class="muted">(${v.count} ${v.count === 1 ? "venta" : "ventas"}${v.anuladas ? ", " + v.anuladas + " anulada" + (v.anuladas === 1 ? "" : "s") : ""})</span></span><b class="num">${money(v.total)}</b></summary>
+      <div class="caja-vend-pagos">${v.pagos.map(d => `<span><i class="sw" style="background:${pagoColor(d.label)}"></i>${esc(d.label)} (${d.count}) <b class="num">${money(d.total)}</b></span>`).join("")}</div>
+      <table class="caja-vend-tabla"><thead><tr><th>Hora</th><th>Nota</th><th>Pago</th><th class="num">Total</th></tr></thead>
+      <tbody>${v.ventas.map(x => `<tr${x.anulada ? ' class="anulada"' : ""}><td>${cajaHora(x.fecha)}</td><td>${esc(folioTxt(x.folio))}</td><td>${esc(x.pago)}${x.anulada ? " · anulada" : ""}</td><td class="num">${money(x.total)}</td></tr>`).join("")}</tbody></table>
+    </details>`).join("")}
+  </div>`;
 }
 function cajaDifTxt(d) {
   d = round2(d);
@@ -37,6 +68,11 @@ function cajaTicketHtml(c) {
     ${(c.pagos || []).map(d => tr(d.label + " (" + d.count + ")", money(d.total))).join("") || `<div>Sin ventas</div>`}
     ${tr("Total vendido", money(c.ventasTotal))}
     ${c.anuladas ? tr("Notas anuladas", String(c.anuladas)) : ""}
+    ${(c.vendedores || []).length ? `<hr><div><b>Ventas por vendedora</b></div>${c.vendedores.map(v => `<div style="margin-top:6px">
+      <div class="tr" style="font-weight:700"><span>${esc(v.nombre)} (${v.count})</span><span>${money(v.total)}</span></div>
+      ${(v.pagos || []).map(d => `<div class="tr" style="padding-left:1em"><span>${esc(d.label)} (${d.count})</span><span>${money(d.total)}</span></div>`).join("")}
+      ${(v.ventas || []).map(x => `<div class="tr" style="padding-left:1em;font-size:.9em${x.anulada ? ";text-decoration:line-through" : ""}"><span>${cajaHora(x.fecha)} #${esc(String(x.folio))} ${x.anulada ? "ANULADA" : esc(x.pago === PAGO_DIVIDIDO_TXT ? "Dividido" : x.pago)}</span><span style="white-space:nowrap">${money(x.total)}</span></div>`).join("")}
+    </div>`).join("")}` : ""}
     ${c.obsCierre ? `<hr><div class="wrap">Obs.: ${esc(c.obsCierre)}</div>` : ""}
   </div>`;
 }
@@ -88,6 +124,7 @@ function renderCaja() {
           <div class="tr caja-sec"><span>Cobrado por otros medios</span><small>No entra a la caja</small></div>
           ${otros.map(d => `<div class="tr"><span><i class="sw" style="background:${pagoColor(d.label)}"></i>${esc(d.label)} <span class="muted">(${d.count})</span></span><span class="num">${money(d.total)}</span></div>`).join("")}
         </div>` : ""; })() : ""}
+        ${ver ? cajaVendedoresHtml(res.vendedores) : ""}
         <label class="f"><span>Observaciones</span><textarea id="c-obs" rows="2" placeholder="Opcional">${esc(cajaForm.obs)}</textarea></label>
         <div class="caja-actions"><button class="btn primary" id="c-cerrar">Cerrar caja</button></div>
       </div>` : `
@@ -170,7 +207,7 @@ $("#v-caja").addEventListener("click", async e => {
     await patchCaja(abierta.id, {
       estado: "cerrada", cerradaEn, cerradaPorId: user.id, cerradaPorNombre: user.nombre || "", contado, diferencia,
       esperado: res.esperado, efectivo: res.efectivo, ventasTotal: res.ventasTotal, ventasCount: res.ventasCount,
-      anuladas: res.anuladas, pagos: res.pagos, obsCierre: cajaForm.obs.trim(),
+      anuladas: res.anuladas, pagos: res.pagos, vendedores: res.vendedores, obsCierre: cajaForm.obs.trim(),
     });
     cajaForm.contado = ""; cajaForm.obs = "";
     toast("Caja cerrada. " + cajaDifTxt(diferencia));
