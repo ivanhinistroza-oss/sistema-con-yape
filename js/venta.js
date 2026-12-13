@@ -33,7 +33,7 @@ function pagoResumen(notes) {
   });
   return [...totals.values()].sort((a, b) => b.total - a.total);
 }
-const blankDraft = () => ({ cliente: "", doc: "", obs: "", pago: PAGO_INICIAL, recibido: "", descuento: "", items: [] });
+const blankDraft = () => ({ cliente: "", doc: "", obs: "", pago: PAGO_INICIAL, recibido: "", descuento: "", comp: "nota", dirCliente: "", items: [] });
 let draft = store.get("mostrador.draft") || blankDraft();
 let pickQ = "", pickTimer = 0, saleCategory = "", salePickProductId = null, saleShowAll = false;
 const saveDraft = () => store.set("mostrador.draft", draft);
@@ -79,11 +79,11 @@ function montosRapidos(total) {
 }
 // ---------- barra flotante: el último producto, el total y «Emitir venta» siempre a mano ----------
 let saleUltimoNombre = "", saleFloatPrevItems = draft.items.length, saleFloatObs = null;
-function saleFloatHtml(total, pagoInvalido, recibidoValido) {
+function saleFloatHtml(total, pagoInvalido, recibidoValido, compAviso) {
   if (!draft.items.length) { saleFloatPrevItems = 0; return ""; }
   const hayCant = draft.items.some(i => n2(i.cant) > 0);
   const listo = hayCant && !pagoInvalido;
-  const falta = !hayCant ? "Revisa las cantidades" : recibidoValido ? "Falta efectivo" : "Falta el monto";
+  const falta = !hayCant ? "Revisa las cantidades" : compAviso ? "Faltan datos del cliente" : recibidoValido ? "Falta efectivo" : "Falta el monto";
   const ultimo = draft.items.find(i => i.nombre === saleUltimoNombre) || draft.items[draft.items.length - 1];
   const n = draft.items.length, unidades = draft.items.reduce((a, i) => a + n2(i.cant), 0);
   const nuevo = n > saleFloatPrevItems; saleFloatPrevItems = n;
@@ -124,6 +124,7 @@ function renderVenta() {
   const vuelto = recibidoValido && cobroEf !== null ? round2(recibido - cobroEf) : null;
   const pagoInvalido = descMal || (esEfectivo && (!recibidoValido || vuelto < 0)) || (dividido && (!div.ok || !recibidoValido || vuelto < 0));
   const pagoTxt = dividido ? PAGO_DIVIDIDO_TXT : (draft.pago || PAGO_INICIAL);
+  const comp = COMP_TIPOS[draft.comp] ? draft.comp : "nota", compAviso = compFalta(comp, draft.cliente, draft.doc, total);
   const opened = cajaAbierta();
   const variantProduct = salePickProductId && S.products.find(p => p.id === salePickProductId);
   const categories = [...new Set(S.products.map(p => String(p.categoria || "").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"));
@@ -145,10 +146,13 @@ function renderVenta() {
       </section>
       <section class="panel sale-checkout">
         <div class="sale-section-head"><span class="sale-section-icon sale-cart-icon">▤</span><div><h2>Tu venta</h2><p>${draft.items.length ? `${draft.items.length} ${draft.items.length === 1 ? "producto" : "productos"} en esta nota` : "Agrega productos para comenzar"}</p></div></div>
-        <details class="sale-customer" ${focusId === "d-cliente" || focusId === "d-doc" || draft.cliente || draft.doc ? "open" : ""}><summary>Datos del cliente <small>${esc(draft.cliente || "Público en general")}</small></summary><div class="grid2">
-          <label class="f"><span>Cliente</span><input type="text" id="d-cliente" value="${esc(draft.cliente)}" placeholder="Público en general" autocomplete="off"></label>
-          <label class="f"><span>DNI / RUC / documento</span><input type="text" id="d-doc" value="${esc(draft.doc)}" placeholder="Opcional" autocomplete="off">${docHint(draft.doc)}</label>
+        ${compSelectorHtml(comp)}
+        <details class="sale-customer" ${["d-cliente", "d-doc", "d-dir"].includes(focusId) || draft.cliente || draft.doc || comp !== "nota" ? "open" : ""}><summary>Datos del cliente <small>${esc(draft.cliente || "Público en general")}</small></summary><div class="grid2">
+          <label class="f"><span>${comp === "factura" ? "Razón social del cliente" : "Cliente"}</span><input type="text" id="d-cliente" value="${esc(draft.cliente)}" placeholder="${comp === "factura" ? "Empresa S.A.C." : "Público en general"}" autocomplete="off"></label>
+          <label class="f"><span>${comp === "factura" ? "RUC del cliente" : "DNI / RUC / documento"}</span><input type="text" id="d-doc" value="${esc(draft.doc)}" placeholder="${comp === "factura" ? "11 dígitos" : "Opcional"}" autocomplete="off">${docHint(draft.doc)}</label>
+          ${comp === "factura" ? `<label class="f"><span>Dirección del cliente <small>(opcional)</small></span><input type="text" id="d-dir" value="${esc(draft.dirCliente || "")}" placeholder="Av. … , distrito" autocomplete="off"></label>` : ""}
         </div></details>
+        ${compAviso && draft.items.length ? `<p class="comp-aviso">${esc(compAviso)}${compEmisorListo() ? "" : ` <button type="button" class="btn ghost" data-view="config">Ir a Configuración</button>`}</p>` : ""}
         <div class="sale-cart-lines">
           ${draft.items.length ? `<div class="line line-head"><span>Producto</span><span style="text-align:right">Cant.</span><span style="text-align:right">Precio</span><span class="sub">Importe</span><span></span></div>` : ""}
           ${draft.items.map((i, k) => {
@@ -173,12 +177,12 @@ function renderVenta() {
         <div class="sale-total-card"><span>Total a cobrar</span><b id="d-total">${money(total)}</b><small>${draft.items.reduce((n,i)=>n+itemUnits(i),0)} unidades${descuento && !descMal ? " · descuento " + money(descuento) : ""} · ${esc(pagoTxt)}</small></div>
         <div class="actions sale-actions">
           <button class="btn ghost" id="d-clear" ${draft.items.length || draft.cliente ? "" : "disabled"}>Vaciar</button>
-          <div class="r"><button class="btn primary sale-emit" id="d-emit" ${draft.items.some(i => n2(i.cant) > 0) && !pagoInvalido ? "" : "disabled"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Emitir venta</span>${total ? `<b>${money(total)}</b>` : ""}</button>${draft.items.length && pagoInvalido ? `<small class="sale-emit-falta">${descMal ? "El descuento es muy grande: revísalo para emitir." : dividido && !div.ok ? "Escribe cuánto paga en efectivo para emitir." : recibidoValido ? "Falta efectivo: revisa el monto recibido." : "Escribe con cuánto paga el cliente para emitir."}</small>` : ""}</div>
+          <div class="r"><button class="btn primary sale-emit" id="d-emit" ${draft.items.some(i => n2(i.cant) > 0) && !pagoInvalido && !compAviso ? "" : "disabled"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>${comp === "nota" ? "Emitir venta" : "Emitir " + COMP_TIPOS[comp].corto.toLowerCase()}</span>${total ? `<b>${money(total)}</b>` : ""}</button>${draft.items.length && !pagoInvalido && compAviso ? `<small class="sale-emit-falta">${esc(compAviso)}</small>` : ""}${draft.items.length && pagoInvalido ? `<small class="sale-emit-falta">${descMal ? "El descuento es muy grande: revísalo para emitir." : dividido && !div.ok ? "Escribe cuánto paga en efectivo para emitir." : recibidoValido ? "Falta efectivo: revisa el monto recibido." : "Escribe con cuánto paga el cliente para emitir."}</small>` : ""}</div>
         </div>
-        <details class="sale-preview"><summary>Vista previa de la nota</summary>${ticketHtml({ folio: nextFolio(), fecha: new Date().toISOString(), cliente: draft.cliente, doc: draft.doc, obs: draft.obs, pago: pagoTxt, ...(dividido && div.ok ? { pagos: [{ medio: "Efectivo", monto: div.ef }, { medio: "Yape", monto: div.yape }] } : {}), recibido: cobroEf !== null && recibidoValido ? recibido : null, vuelto: cobroEf !== null && recibidoValido && vuelto >= 0 ? vuelto : null, items: [...draft.items.filter(i => n2(i.cant) > 0), ...(descuento && !descMal ? [lineaDescuento(descuento)] : [])], total }, true)}</details>
+        <details class="sale-preview"><summary>Vista previa de la nota</summary>${ticketHtml({ folio: nextFolio(), fecha: new Date().toISOString(), cliente: draft.cliente, doc: draft.doc, ...(comp !== "nota" ? { comprobante: { tipo: COMP_TIPOS[comp].codigo, serie: compSerie(comp), numero: corrSiguiente(compSerie(comp)) }, dirCliente: comp === "factura" ? draft.dirCliente : "" } : {}), obs: draft.obs, pago: pagoTxt, ...(dividido && div.ok ? { pagos: [{ medio: "Efectivo", monto: div.ef }, { medio: "Yape", monto: div.yape }] } : {}), recibido: cobroEf !== null && recibidoValido ? recibido : null, vuelto: cobroEf !== null && recibidoValido && vuelto >= 0 ? vuelto : null, items: [...draft.items.filter(i => n2(i.cant) > 0), ...(descuento && !descMal ? [lineaDescuento(descuento)] : [])], total }, true)}</details>
       </section>
     </div>
-    ${saleFloatHtml(total, pagoInvalido, recibidoValido)}`;
+    ${saleFloatHtml(total, pagoInvalido || !!compAviso, recibidoValido, compAviso)}`;
   saleFloatObservar();
   if (focusId && document.getElementById(focusId)) { const i = document.getElementById(focusId); i.focus(); try { i.setSelectionRange(caret, caret); } catch {} }
 }
@@ -232,6 +236,7 @@ $("#v-venta").addEventListener("click", async e => {
   if (t.dataset.rmline) { draft.items.splice(+t.dataset.rmline, 1); saveDraft(); return renderVenta(); }
   if (t.dataset.quickadd) { const name = pickQ; pickQ = ""; openProduct(null); $("#p-nombre").value = name; showSimilar(); return; }
   if (t.dataset.pago) { const antes = draft.pago; draft.pago = t.dataset.pago; if (draft.pago !== antes) draft.recibido = ""; if (draft.pago !== PAGO_DIVIDIDO) draft.parteEf = ""; if (!draftUsaYape()) draft.yapeId = null; else if (yapeSesion) yapeProgramar(0); saveDraft(); return renderVenta(); }
+  if (t.dataset.comp) { draft.comp = t.dataset.comp; saveDraft(); return renderVenta(); }
   if (t.dataset.recibido) { draft.recibido = t.dataset.recibido; saveDraft(); return renderVenta(); }
   if (t.id === "d-scan") return abrirEscaner(ventaCodigo, "Apunta la cámara a cada producto. Se agregan solos; toca Listo al terminar.");
   if (t.id === "d-clear") { draft = blankDraft(); saveDraft(); return renderVenta(); }
@@ -240,7 +245,7 @@ $("#v-venta").addEventListener("click", async e => {
   if (t.hasAttribute("data-float-emit")) {
     const emit = $("#d-emit");
     if (emit && !emit.disabled) return emitNote(emit);
-    if (draft.items.some(i => n2(i.cant) > 0)) { if (draft.pago === PAGO_DIVIDIDO && !draftDividido(draftTotal()).ok && $("#d-parte-ef")) return saleIrA("#d-parte-ef"); if ($("#d-recibido")) return saleIrA("#d-recibido"); }
+    if (draft.items.some(i => n2(i.cant) > 0)) { if (compFalta(draft.comp, draft.cliente, draft.doc, draftTotal()) && $(".comp-aviso")) return saleIrA(compEmisorListo() ? (docTipo(draft.doc) === "RUC" || (draft.comp !== "factura" && docTipo(draft.doc)) ? "#d-cliente" : "#d-doc") : ".comp-aviso"); if (draft.pago === PAGO_DIVIDIDO && !draftDividido(draftTotal()).ok && $("#d-parte-ef")) return saleIrA("#d-parte-ef"); if ($("#d-recibido")) return saleIrA("#d-recibido"); }
     return saleIrA("#v-venta .sale-cart-lines");
   }
 });
@@ -258,6 +263,7 @@ $("#v-venta").addEventListener("input", e => {
   }
   if (t.id === "d-cliente") { draft.cliente = t.value; saveDraft(); return renderVenta(); }
   if (t.id === "d-doc") { draft.doc = t.value; saveDraft(); return renderVenta(); }
+  if (t.id === "d-dir") { draft.dirCliente = t.value; saveDraft(); return renderVenta(); }
   if (t.id === "d-obs") { draft.obs = t.value; saveDraft(); return renderVenta(); }
   if (t.id === "d-recibido") { draft.recibido = t.value; saveDraft(); return renderVenta(); }
   if (t.id === "d-parte-ef") { draft.parteEf = t.value; saveDraft(); return renderVenta(); }
@@ -286,6 +292,7 @@ async function emitNote(btn) {
     // el costo se guarda con la venta: si después cambia, la ganancia de esta venta no se mueve
     const p = i.productId && S.products.find(x => x.id === i.productId);
     if (p && tieneCosto(p)) linea.costo = n2(p.costo); else delete linea.costo;
+    if (p) linea.igv = p.igv || "gravado"; // afectación del IGV al vender (la boleta o factura no cambia si después se edita el producto)
     return linea;
   });
   if (!items.length) return;
@@ -301,11 +308,14 @@ async function emitNote(btn) {
   const cobroEf = esEfectivo ? totalCobro : dividido ? div.ef : null;
   const recibido = cobroEf !== null ? montoTxt(draft.recibido) : null;
   if (cobroEf !== null && (!Number.isFinite(recibido) || recibido < cobroEf)) return toast("Ingresa el efectivo recibido. Debe ser igual o mayor a " + money(cobroEf) + ".");
+  const comp = COMP_TIPOS[draft.comp] ? draft.comp : "nota";
+  { const aviso = compFalta(comp, draft.cliente, draft.doc, totalCobro); if (aviso) return toast(aviso); }
   const fromQuote = draft.cotizacionId;
   const note = {
     id: uid(), folio: nextFolio(), fecha: new Date().toISOString(),
     cliente: draft.cliente.trim(), doc: draft.doc.trim(), docTipo: docTipo(draft.doc), obs: draft.obs.trim(), pago: dividido ? PAGO_DIVIDIDO_TXT : (draft.pago || PAGO_INICIAL),
     ...(dividido ? { pagos: [{ medio: "Efectivo", monto: round2(div.ef) }, { medio: "Yape", monto: div.yape }] } : {}),
+    ...(comp !== "nota" ? { comprobante: { tipo: COMP_TIPOS[comp].codigo, serie: compSerie(comp), numero: corrSiguiente(compSerie(comp)) }, ...(comp === "factura" && String(draft.dirCliente || "").trim() ? { dirCliente: draft.dirCliente.trim() } : {}) } : {}),
     items, total: totalCobro, ...(cobroEf !== null ? { recibido: round2(recibido), vuelto: round2(recibido - cobroEf) } : {}), estado: "emitida",
   };
   // sin ventana de confirmación: se emite al tocar el botón, que se bloquea para no vender dos veces
@@ -340,9 +350,10 @@ async function emitNote(btn) {
     }
     // la cotización de la que salió la venta queda marcada como vendida
     if (fromQuote) { try { await patchQuote(fromQuote, { estado: "vendida", notaId: note.id, notaFolio: note.folio }); } catch {} }
+    if (note.comprobante) corrUsar(note.comprobante.serie, note.comprobante.numero);
     draft = blankDraft(); saveDraft();
     S.selNote = note.id;
-    toast("Nota " + folioTxt(note.folio) + " emitida" + (yapePago ? " · Yape de " + (yapePago.nombre || "cliente") + " marcado como usado" : ""));
+    toast((note.comprobante ? COMP_TIPOS[comp].corto + " " + compNumTxt(note.comprobante) : "Nota " + folioTxt(note.folio)) + " emitida" + (yapePago ? " · Yape de " + (yapePago.nombre || "cliente") + " marcado como usado" : ""));
     if (yapePago) yapeConsultar();
     go("notas");
   } catch (err) { saleAdjusting = false; toast("No se pudo emitir la nota; se revirtieron los cambios. " + failMsg(err)); btn.disabled = false; await yapeDevolver(yapePago); }

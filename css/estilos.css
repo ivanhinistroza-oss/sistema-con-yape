@@ -1638,3 +1638,19 @@ a.install-app{display:block;text-decoration:none}a.install-app[hidden]{display:n
 .caja-vend-tabla td:nth-child(-n+2),.caja-vend-tabla th{white-space:nowrap}
 .caja-vend-tabla td:nth-child(3){width:100%}
 .caja-vend-tabla td,.caja-vend-tabla th{overflow-wrap:normal;word-break:normal;padding-left:4px;padding-right:4px}
+
+/* ---------- Comprobantes: boleta, factura y guía de remisión ---------- */
+.comp-field{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+.comp-field>span{font-size:13px;font-weight:600;color:var(--muted)}
+.comp-opts button{padding:8px 14px}
+.comp-aviso{margin:6px 0 10px;padding:9px 12px;border-radius:10px;background:#fff4e0;color:#7a4b00;font-size:13px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.comp-aviso .btn{padding:4px 10px}
+.comp-chip{font:600 12px var(--f-mono, monospace);color:var(--accent)}
+.guia-dlg{width:min(680px,calc(100vw - 24px))}
+.guia-dlg form{overflow:auto;max-height:calc(100dvh - 40px)}
+.guia-grupo{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0;display:grid;gap:10px}
+.guia-grupo legend{font-size:13px;font-weight:600;padding:0 4px}
+.guia-dir{display:grid;grid-template-columns:1fr 120px;gap:10px}
+.guia-dlg .seg{flex-wrap:wrap}
+@media (max-width:620px){.guia-dir{grid-template-columns:1fr 100px}.comp-opts{width:100%}.comp-opts button{flex:1;padding:8px 6px;white-space:nowrap}}
+@media (prefers-color-scheme:dark){.comp-aviso{background:#3a2c10;color:#ffd58a}}

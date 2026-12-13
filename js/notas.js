@@ -25,7 +25,7 @@ function renderNotas() {
   const soloMias = !puede("estadisticas.ver"), hoyTxt = new Date().toDateString();
   const notes = (soloMias ? S.notes.filter(n => salesEsMia(n) && new Date(n.fecha).toDateString() === hoyTxt) : [...S.notes]).sort((a, b) => n2(b.folio) - n2(a.folio));
   const q = norm(notesQ);
-  const list = notes.filter(n => !q || norm(folioTxt(n.folio) + " " + (n.cliente || "") + " " + (n.doc || "") + " " + (n.pago || "") + " " + n.items.map(i => i.nombre).join(" ")).includes(q));
+  const list = notes.filter(n => !q || norm(folioTxt(n.folio) + " " + (n.comprobante ? compNumTxt(n.comprobante) + " " + n.comprobante.serie + "-" + n.comprobante.numero : "") + " " + (n.guias || []).map(g => g.serie + "-" + g.numero).join(" ") + " " + (n.cliente || "") + " " + (n.doc || "") + " " + (n.pago || "") + " " + n.items.map(i => i.nombre).join(" ")).includes(q));
   if (!S.selNote || !notes.some(n => n.id === S.selNote)) S.selNote = list[0] && list[0].id;
   const sel = notes.find(n => n.id === S.selNote);
   const today = new Date().toDateString();
@@ -46,7 +46,7 @@ function renderNotas() {
         <div class="toolbar"><input class="grow" type="search" id="notesSearch" placeholder="Buscar por folio, cliente o producto" value="${esc(notesQ)}"></div>
         ${!S.loaded ? `<div class="empty">Cargando notas…</div>` : !notes.length ? `<div class="empty"><h2>Aún no hay notas</h2><p>Crea una en <b>Nueva venta</b>. Cada nota emitida descuenta los productos del inventario.</p></div>` :
           `<div class="list">${list.slice(0, notasLimite).map(n => `<button class="nrow ${n.estado === "anulada" ? "voided" : ""}" data-note="${esc(n.id)}" aria-current="${n.id === S.selNote}">
-            <span class="fol">${folioTxt(n.folio)}</span>
+            <span class="fol">${n.comprobante ? `<b class="comp-chip">${esc(n.comprobante.serie)}-${n2(n.comprobante.numero)}</b>` : folioTxt(n.folio)}</span>
             <span class="who">${esc(n.cliente || "Público en general")}<small>${fmtDate(n.fecha)} · ${n.items.length} ${n.items.length === 1 ? "ítem" : "ítems"}${n.pago ? " · " + esc(n.pago) : ""}${n.estado === "anulada" ? " · anulada" : ""}</small></span>
             <span class="amt num">${money(n.total)}</span></button>`).join("") || `<div class="empty">Ninguna nota coincide.</div>`}</div>`}
         ${list.length > notasLimite ? `<div class="inv-mas" style="margin:10px 0 0"><span class="muted">Se muestran ${notasLimite} de ${list.length} notas.</span><button class="btn" id="n-mas">Ver más</button></div>` : ""}
@@ -57,6 +57,9 @@ function renderNotas() {
             <button class="btn primary" id="n-print" ${puede("nota.imprimir") ? "" : "hidden"}>Imprimir ticket</button>
             <button class="btn" id="n-copy" ${puede("nota.imprimir") ? "" : "hidden"}>Copiar texto</button>
             <button class="btn" id="n-dl" ${puede("nota.imprimir") ? "" : "hidden"}>Descargar .txt</button>
+            ${sel.comprobante && puede("nota.imprimir") ? `<button class="btn" id="n-xml">Descargar XML (${esc(COMP_TIPOS[compTipoDe(sel.comprobante)].corto.toLowerCase())})</button>` : ""}
+            ${sel.estado !== "anulada" && puede("nota.anular") ? `<button class="btn" id="n-guia">Guía de remisión</button>` : ""}
+            ${(sel.guias || []).map(g => `<button class="btn" data-guia-xml="${esc(g.id)}">XML guía ${esc(g.serie)}-${n2(g.numero)}</button>`).join("")}
             ${puedeAnular(sel) ? `<button class="btn danger" id="n-void">Anular y devolver stock</button>` : ""}
           </div>` : ""}
       </div>
@@ -82,6 +85,9 @@ $("#v-notas").addEventListener("click", async e => {
     else await saveFile(folioTxt(sel.folio) + "-ticket.html", printHtml(sel));
     return;
   }
+  if (t.id === "n-xml" && sel) return descargarXmlComprobante(sel);
+  if (t.id === "n-guia" && sel) return abrirGuia(sel);
+  if (t.dataset.guiaXml && sel) { const g = (sel.guias || []).find(x => x.id === t.dataset.guiaXml); if (g) descargarXmlGuia(g, sel); return; }
   if (t.id === "n-dl" && sel) return saveFile(folioTxt(sel.folio) + ".txt", ticketText(sel));
   if (t.id === "n-void" && sel) {
     const propia = !puede("nota.anular"); // vendedor: solo sus ventas de hoy

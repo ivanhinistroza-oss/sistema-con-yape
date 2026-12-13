@@ -54,10 +54,11 @@ function ticketHtml(n, preview, settings = S.settings) {
     ${address ? `<div class="c wrap">${address}</div>` : ""}
     ${s.telefono ? `<div class="c">Tel./WhatsApp: ${esc(s.telefono)}</div>` : ""}
     ${s.correo ? `<div class="c wrap">${esc(s.correo)}</div>` : ""}
-    <div class="receipt-box c"><b>NOTA DE VENTA</b><br><b>${folioTxt(n.folio)}</b>${preview ? " (borrador)" : ""}</div>
+    ${n.comprobante ? `<div class="receipt-box c"><b>${esc(COMP_TIPOS[compTipoDe(n.comprobante)].nombre.toUpperCase())}</b><br><b>${esc(compNumTxt(n.comprobante))}</b>${preview ? " (borrador)" : ""}</div><div class="c" style="font-size:.85em">Nota interna ${folioTxt(n.folio)}</div>` : `<div class="receipt-box c"><b>NOTA DE VENTA</b><br><b>${folioTxt(n.folio)}</b>${preview ? " (borrador)" : ""}</div>`}
     <div>Fecha y hora: ${esc(fmtDate(n.fecha))}</div>
     <div>Cliente: ${esc(n.cliente || "Público en general")}</div>
     ${n.doc ? `<div>${esc(docTxt(n))}</div>` : ""}
+    ${n.dirCliente ? `<div class="wrap">Dirección: ${esc(n.dirCliente)}</div>` : ""}
     ${n.vendedorNombre ? `<div>Atendió: ${esc(n.vendedorNombre)}</div>` : ""}
     <hr>
     ${narrow
@@ -65,6 +66,7 @@ function ticketHtml(n, preview, settings = S.settings) {
       : `<div class="product-head"><span>CANT</span><span>DESCRIPCIÓN</span><span>P.UNIT</span><span>IMPORTE</span></div>`}
     ${rows || `<div class="c" style="opacity:.6">Sin productos todavía</div>`}
     <div class="tr" style="margin-top:4px"><span>Artículos</span><span>${qty(items.reduce((a, i) => a + itemUnits(i), 0))}</span></div>
+    ${n.comprobante ? compTotalesHtml(n, s) : ""}
     <div class="tr tot"><span>TOTAL</span><span>${money(n.total)}</span></div>
     ${s.montoEnLetras !== false ? `<div class="amount-words">SON: ${esc(numeroALetras(n.total, s.moneda || "S/"))}</div>` : ""}
     ${n.pago ? `<div class="tr"><span>Medio de pago</span><span>${esc(n.pago)}</span></div>` : ""}
@@ -73,8 +75,13 @@ function ticketHtml(n, preview, settings = S.settings) {
     ${n.obs ? `<hr><div class="wrap">Obs.: ${esc(n.obs)}</div>` : ""}
     ${s.mostrarRedes !== false && social.length ? `<hr><div class="c"><b>Síguenos</b></div>${social.map(x => `<div class="c wrap">${x}</div>`).join("")}` : ""}
     <hr><div class="c">${esc(s.mensajeFinal || "Gracias por su compra")}</div>
-    <div class="c disclaimer">Este documento no es un comprobante de pago</div>
+    <div class="c disclaimer">${n.comprobante ? "Comprobante electrónico: XML generado, aún no enviado a SUNAT" : "Este documento no es un comprobante de pago"}</div>
   </div>`;
+}
+// Op. gravada / exonerada / inafecta e IGV, en el ticket de una boleta o factura
+function compTotalesHtml(n, s) {
+  const c = compCalculo(n, s), fila = (t, v) => `<div class="tr"><span>${t}</span><span>${money(v)}</span></div>`;
+  return (c.gravada ? fila("Op. gravada", c.gravada) + fila("IGV " + xd(c.tasa * 100, 2) + "%", c.igv) : "") + (c.exonerada ? fila("Op. exonerada", c.exonerada) : "") + (c.inafecta ? fila("Op. inafecta", c.inafecta) : "");
 }
 function ticketText(n) {
   const W = 36, pad = (l, r) => { l = String(l); r = String(r); const sp = W - l.length - r.length; return sp >= 1 ? l + " ".repeat(sp) + r : l + "\n" + " ".repeat(Math.max(0, W - r.length)) + r; };
@@ -88,7 +95,7 @@ function ticketText(n) {
   if (s.ciudad) L.push(ctr(s.ciudad));
   if (s.telefono) L.push(ctr("Tel./WhatsApp: " + s.telefono));
   if (s.correo) L.push(ctr(s.correo));
-  L.push(hr, ctr("NOTA DE VENTA"), ctr(folioTxt(n.folio)), hr,
+  L.push(hr, ...(n.comprobante ? [ctr(COMP_TIPOS[compTipoDe(n.comprobante)].nombre.toUpperCase()), ctr(compNumTxt(n.comprobante))] : [ctr("NOTA DE VENTA"), ctr(folioTxt(n.folio))]), hr,
     "Fecha y hora: " + fmtDate(n.fecha), "Cliente: " + (n.cliente || "Público en general"));
   if (n.doc) L.push(docTxt(n));
   if (n.vendedorNombre) L.push("Atendió: " + n.vendedorNombre);
@@ -97,6 +104,13 @@ function ticketText(n) {
     L.push(i.nombre);
     L.push(pad("  " + qty(i.cant) + " x " + money(i.precio), money(n2(i.cant) * n2(i.precio))));
   });
+  if (n.comprobante) {
+    const c = compCalculo(n, s);
+    L.push(hr);
+    if (c.gravada) L.push(pad("Op. gravada", money(c.gravada)), pad("IGV " + xd(c.tasa * 100, 2) + "%", money(c.igv)));
+    if (c.exonerada) L.push(pad("Op. exonerada", money(c.exonerada)));
+    if (c.inafecta) L.push(pad("Op. inafecta", money(c.inafecta)));
+  }
   L.push(hr, pad("TOTAL", money(n.total)));
   if (s.montoEnLetras !== false) L.push("SON: " + numeroALetras(n.total, s.moneda || "S/"));
   if (n.pago) L.push(pad("Medio de pago", n.pago));
@@ -111,7 +125,7 @@ function ticketText(n) {
     s.web && "Tienda virtual: " + s.web
   ].filter(Boolean);
   if (s.mostrarRedes !== false && social.length) L.push(hr, ctr("Síguenos"), ...social);
-  L.push(hr, ctr(s.mensajeFinal || "Gracias por su compra"), ctr("No es comprobante de pago"));
+  L.push(hr, ctr(s.mensajeFinal || "Gracias por su compra"), ctr(n.comprobante ? "XML generado, aún no enviado a SUNAT" : "No es comprobante de pago"));
   return L.join("\n");
 }
 // Archivo independiente para la ticketera: al abrirlo se lanza el diálogo de impresión.

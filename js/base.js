@@ -423,12 +423,16 @@ function factCard(s) {
   const campo = (label, key, ph, attrs = "") => `<label class="f"><span>${label}</span><input type="text" data-setting="${key}" value="${esc(s[key] || "")}" placeholder="${esc(ph)}" ${attrs}></label>`;
   const listo = rucValido(s.ruc) && String(s.razonSocial || "").trim() && String(s.direccion || "").trim();
   return `<div class="config-card fact-card">
-          <h2>Facturación electrónica <span class="chip">Próximamente</span></h2>
-          <p class="muted fact-nota">Todavía no se emiten boletas ni facturas. Estos datos quedan listos para cuando se conecte un proveedor de SUNAT.</p>
+          <h2>Facturación electrónica <span class="chip">XML sin enviar</span></h2>
+          <p class="muted fact-nota">En Nueva venta ya puedes elegir boleta o factura, y en Notas hacer la guía de remisión. Se genera el XML de SUNAT (UBL 2.1), pero todavía no se firma ni se envía a SUNAT.</p>
           <div class="fact-check ${listo ? "ok" : ""}">${listo ? "✓ RUC, razón social y dirección completos." : "Para emitir hará falta: RUC válido, razón social y dirección (en las tarjetas Negocio y Dirección)."}</div>
           <div class="row2">
             ${campo("Serie de boletas", "serieBoleta", "B001", 'maxlength="4" style="text-transform:uppercase"')}
             ${campo("Serie de facturas", "serieFactura", "F001", 'maxlength="4" style="text-transform:uppercase"')}
+          </div>
+          <div class="row2">
+            ${campo("Serie de guías de remisión", "serieGuia", "T001", 'maxlength="4" style="text-transform:uppercase"')}
+            ${campo("Ubigeo de la tienda (6 números)", "ubigeo", "150101", 'inputmode="numeric" maxlength="6"')}
           </div>
           <div class="row2">
             ${campo("IGV (%)", "igvTasa", "18", 'inputmode="decimal" maxlength="5"')}
@@ -443,6 +447,8 @@ function factValidar(v) {
   if (v.ruc && !rucValido(v.ruc)) return "El RUC tiene un error: revisa los números.";
   if (v.serieBoleta) { v.serieBoleta = v.serieBoleta.toUpperCase(); if (!/^B[A-Z0-9]{3}$/.test(v.serieBoleta)) return "La serie de boletas es una B y 3 letras o números, por ejemplo B001."; }
   if (v.serieFactura) { v.serieFactura = v.serieFactura.toUpperCase(); if (!/^F[A-Z0-9]{3}$/.test(v.serieFactura)) return "La serie de facturas es una F y 3 letras o números, por ejemplo F001."; }
+  if (v.serieGuia) { v.serieGuia = v.serieGuia.toUpperCase(); if (!/^T[A-Z0-9]{3}$/.test(v.serieGuia)) return "La serie de guías es una T y 3 letras o números, por ejemplo T001."; }
+  if (v.ubigeo && !/^\d{6}$/.test(v.ubigeo)) return "El ubigeo es el código de 6 números del distrito (por ejemplo 150101 = Lima).";
   if (v.igvTasa) { const t = Number(String(v.igvTasa).replace(",", ".")); if (!(t >= 0 && t <= 30)) return "El IGV debe ser un porcentaje entre 0 y 30."; v.igvTasa = String(t); }
   return "";
 }

@@ -548,7 +548,7 @@ async function saveFile(filename, data) {
   if (!downloads && window.claude) { toast("Descargar no está disponible en esta vista."); return; }
   if (!downloads) {
     // fuera de claude.ai (GitHub Pages o archivo) se descarga con un enlace normal
-    const type = /\.xlsx$/i.test(filename) ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : /\.csv$/i.test(filename) ? "text/csv" : /\.html?$/i.test(filename) ? "text/html" : "text/plain";
+    const type = /\.xlsx$/i.test(filename) ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : /\.csv$/i.test(filename) ? "text/csv" : /\.html?$/i.test(filename) ? "text/html" : /\.xml$/i.test(filename) ? "application/xml" : "text/plain";
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([data], { type: type + ";charset=utf-8" }));
     a.download = filename;

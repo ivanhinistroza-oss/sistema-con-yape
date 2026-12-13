@@ -51,3 +51,12 @@
 - El selector de Yape (`yapes.js`) se muestra también en dividido y ordena por el monto de la parte Yape (`draftMontoYape`). La nota impresa lista las dos partes (`impresion.js`).
 - Anular (2026-12-09): el vendedor anula solo SUS ventas de HOY (hora de Lima) con `anular_venta_propia` (Neon, `cimiento/001_anular_venta_propia.sql`, aplicado con `node scripts/aplicar-neon.mjs`; `--solo-revisar` no cambia nada). Hace falta porque `movimiento` corre con permisos del usuario y la regla de `notes` solo deja cambiar al admin. El stock a devolver sale de la nota en el servidor. Botón: `puedeAnular()` en `js/notas.js`.
 - Descuento en Nueva venta (2026-12-09): `draft.descuento` en soles; al emitir se guarda como línea negativa «Descuento» (igual que el de cotizaciones), así ganancia y unidades ya lo cuentan.
+
+## Boleta, factura y guía de remisión en XML (2026-12-13)
+- Iván: "primero que cree el xml, después lo conecto con el api"; envío futuro directo a SUNAT con certificado propio (hoy solo tiene RUC, sin certificado).
+- `js/comprobantes.js` (carga después de `impresion.js`): `xmlComprobante(nota)` = Invoice UBL 2.1 (01 factura / 03 boleta), `xmlGuia(guia, nota)` = DespatchAdvice GRE remitente (09). SIN firma: `ext:ExtensionContent` vacío para firmar después. Archivo `RUC-TT-SERIE-NUMERO.xml`.
+- Nueva venta: selector «Comprobante» (`draft.comp` nota/boleta/factura, `draft.dirCliente`). `compFalta` bloquea emitir: negocio sin RUC/razón social/dirección, factura sin RUC válido o razón social, boleta > S/ 700 sin DNI y nombre. La nota guarda `comprobante: {tipo, serie, numero}` y cada línea su `igv`.
+- IGV: `compCalculo` prorratea el descuento por línea (AllowanceCharge 00) y separa valor e IGV según Configuración (`igvTasa`, `preciosConIgv`) y la afectación de cada producto.
+- Correlativos: mayor de las notas cargadas + `localStorage["mostrador.correlativos"]`. Ojo: dos equipos a la vez podrían repetir número; al conectar SUNAT el número debería darlo el servidor (Neon).
+- Guía: botón «Guía de remisión» en Notas (solo admin, `nota.anular`), se guarda en `nota.guias[]` con `putNote`. Privado (placa + conductor, o vehículo M1/L) o público (RUC transportista).
+- Configuración: series de boleta/factura/guía (B001/F001/T001) y ubigeo de la tienda.
