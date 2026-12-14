@@ -17,10 +17,29 @@ export function errorCon(codigo, mensaje) {
   return Object.assign(new Error(mensaje || codigo), { code: codigo });
 }
 
+// Cada pestaña o ventana usa su propia cuenta (así se pueden tener dos tiendas abiertas en el mismo equipo):
+// - CLAVE_SESION + "." + uid: los tokens de esa cuenta, compartidos solo entre pestañas de la MISMA cuenta
+//   (al renovar se gasta el token anterior, así que deben ver siempre el último).
+// - CLAVE_SESION: la última cuenta que entró; con ella arranca una pestaña nueva o la app al volver a abrirla.
+// - sessionStorage CLAVE_PESTANA: qué cuenta usa esta pestaña.
+const CLAVE_PESTANA = "mostrador.cimiento.uid";
+const claveDe = uid => CLAVE_SESION + "." + uid;
+const leerJson = k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
+function uidPestana() {
+  try { const u = sessionStorage.getItem(CLAVE_PESTANA); if (u) return u; } catch {}
+  return leerJson(CLAVE_SESION)?.uid || null;
+}
+let uidActual = uidPestana();
 function leerSesion() {
-  try { return JSON.parse(localStorage.getItem(CLAVE_SESION) || "null"); } catch { return null; }
+  if (!uidActual) return null;
+  const propia = leerJson(claveDe(uidActual));
+  if (propia) return propia;
+  // sesión guardada por la versión anterior (una sola para todo el equipo)
+  const ultima = leerJson(CLAVE_SESION);
+  return ultima && ultima.uid === uidActual && ultima.access_token ? ultima : null;
 }
 let sesion = leerSesion();
+if (sesion) { try { sessionStorage.setItem(CLAVE_PESTANA, sesion.uid); } catch {} }
 const alCambiarSesion = new Set();
 
 export function escucharSesion(cb) { alCambiarSesion.add(cb); return () => alCambiarSesion.delete(cb); }
@@ -41,24 +60,60 @@ export function guardarSesion(datos) {
       uid: claims.sub,
       email: datos.user?.email || claims.email,
     };
-    try { localStorage.setItem(CLAVE_SESION, JSON.stringify(sesion)); } catch {}
+    uidActual = sesion.uid;
+    try {
+      localStorage.setItem(claveDe(sesion.uid), JSON.stringify(sesion));
+      localStorage.setItem(CLAVE_SESION, JSON.stringify({ uid: sesion.uid }));
+      sessionStorage.setItem(CLAVE_PESTANA, sesion.uid);
+    } catch {}
   } else {
     sesion = null;
-    try { localStorage.removeItem(CLAVE_SESION); } catch {}
+    try { sessionStorage.removeItem(CLAVE_PESTANA); } catch {}
+    uidActual = null;
   }
   alCambiarSesion.forEach(cb => cb(sesion));
 }
 
-// Otra pestaña renovó la sesión o salió.
+// Otra pestaña de ESTA misma cuenta renovó la sesión o la borró. Lo que hagan pestañas de otras cuentas no afecta a esta.
 window.addEventListener("storage", e => {
-  if (e.key !== CLAVE_SESION) return;
+  if (!uidActual || e.key !== claveDe(uidActual)) return;
   const antes = sesion?.uid;
   sesion = leerSesion();
+  if (!sesion) { try { sessionStorage.removeItem(CLAVE_PESTANA); } catch {} uidActual = null; }
   if (antes !== sesion?.uid) alCambiarSesion.forEach(cb => cb(sesion));
 });
 
+// Salir solo en este equipo: se borran los tokens de la cuenta si ninguna otra pestaña abierta la sigue usando.
+// (El servidor no se entera: las demás pestañas y los otros equipos con esa cuenta siguen trabajando.)
+const canal = typeof BroadcastChannel === "function" ? new BroadcastChannel("mostrador.cimiento.pestanas") : null;
+if (canal) canal.onmessage = e => {
+  if (e.data?.tipo === "quien" && e.data.uid && e.data.uid === uidActual && sesion) canal.postMessage({ tipo: "yo", uid: uidActual, id: e.data.id });
+};
+function otraPestanaUsa(uid) {
+  if (!canal) return Promise.resolve(false);
+  return new Promise(resolve => {
+    const id = Math.random().toString(36).slice(2);
+    const escucha = new BroadcastChannel("mostrador.cimiento.pestanas");
+    const fin = v => { clearTimeout(t); escucha.close(); resolve(v); };
+    escucha.onmessage = e => { if (e.data?.tipo === "yo" && e.data.id === id) fin(true); };
+    const t = setTimeout(() => fin(false), 300);
+    escucha.postMessage({ tipo: "quien", uid, id });
+  });
+}
+export async function salirDeEsteEquipo() {
+  const uid = sesion?.uid || uidActual;
+  guardarSesion(null);
+  if (!uid) return;
+  if (await otraPestanaUsa(uid)) return;
+  try {
+    localStorage.removeItem(claveDe(uid));
+    if (leerJson(CLAVE_SESION)?.uid === uid) localStorage.removeItem(CLAVE_SESION);
+  } catch {}
+}
+
 async function renovarAhora() {
   const actual = leerSesion();
+  if (actual && sesion && actual.uid !== sesion.uid) return sesion;
   if (!actual) return null;
   // Otra pestaña pudo renovarla mientras esta esperaba su turno.
   if (actual.vence - Date.now() > MARGEN_MS) { sesion = actual; return actual; }
@@ -81,7 +136,7 @@ let renovando = null;
 // Cada renovación gasta el token anterior: con varias pestañas, va una a la vez.
 function renovar() {
   if (!renovando) {
-    const tarea = navigator.locks ? navigator.locks.request("mostrador.sesion", renovarAhora) : renovarAhora();
+    const tarea = navigator.locks ? navigator.locks.request("mostrador.sesion." + (uidActual || ""), renovarAhora) : renovarAhora();
     renovando = tarea.finally(() => { renovando = null; });
   }
   return renovando;
@@ -212,7 +267,10 @@ export function escucharTienda(negocio, alCambiar, alReconectar) {
       } else if (m.tipo === "perdidos") {
         alReconectar(true);
       } else if (m.tipo === "sesion_revocada") {
+        // el servidor cortó todas las sesiones de esta cuenta (cambio de contraseña, o la quitaron del negocio)
+        const uid = sesion?.uid;
         guardarSesion(null);
+        try { if (uid) localStorage.removeItem(claveDe(uid)); } catch {}
         try { ws.close(); } catch {}
       } else if (m.tipo === "sin_acceso" || m.tipo === "sesion_vencida") {
         try { ws.close(); } catch {}

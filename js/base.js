@@ -221,7 +221,9 @@ function renderLogin(error = "") {
 }
 function aplicarPermisosUI() {
   const admin = puede("usuarios.gestionar");
-  document.querySelector('[data-view="ventas"]').hidden = !admin && !puede("ventas.hoy"); // el vendedor ve solo las ventas de hoy
+  document.querySelector('[data-view="ventas"]').hidden = !admin && !puede("ventas.hoy"); // el vendedor ve solo las suyas («Mis ventas»)
+  document.querySelector('[data-view="ventas"] span').textContent = puede("estadisticas.ver") ? "Ventas" : "Mis ventas";
+  if (typeof mobileViewTitles !== "undefined") mobileViewTitles.ventas = puede("estadisticas.ver") ? "Ventas" : "Mis ventas";
   document.querySelectorAll('[data-view="reportes"],[data-view="resumen"],[data-view="usuarios"]')
     .forEach(button => button.hidden = !admin);
   document.querySelector('[data-view="config"]').hidden = !puede("ajustes.editar");
@@ -234,8 +236,27 @@ function aplicarPermisosUI() {
     '</span><button class="btn" id="logout">Cerrar sesión</button>';
   $("#logout").onclick = cerrarSesion;
 }
+// Borradores (venta en curso, cotización, ingreso de mercadería) separados por tienda y por cuenta:
+// con dos tiendas abiertas en el mismo equipo, lo que se agrega en una no aparece en la otra.
+const tiendaClave = k => k + "." + ((typeof fb !== "undefined" && fb && fb.negocioId) || "local");
+const cuentaClave = k => tiendaClave(k) + "." + (sessionId || "-");
+let borradoresDe = null;
+function cargarBorradoresCuenta() {
+  if (!usuarioActual()) return;
+  const k = cuentaClave("");
+  if (k === borradoresDe) return;
+  borradoresDe = k;
+  draft = store.get(cuentaClave("mostrador.draft")) || blankDraft();
+  ingreso = store.get(cuentaClave("mostrador.ingreso")) || { items: [] };
+  quoteEdit = store.get(cuentaClave("mostrador.quoteDraft"));
+  // las versiones anteriores guardaban un solo borrador para todo el equipo: se descartan
+  ["mostrador.draft", "mostrador.ingreso", "mostrador.quoteDraft"].forEach(x => { try { localStorage.removeItem(x); } catch {} });
+}
+// guarda solo si el borrador en memoria es de la cuenta que está abierta ahora
+function guardarBorrador(k, v) { if (borradoresDe && borradoresDe === cuentaClave("")) store.set(cuentaClave(k), v); }
 function renderApp() {
   if (!usuarioActual()) return renderLogin();
+  cargarBorradoresCuenta();
   $("#authScreen")?.remove();
   document.querySelector("header.top").hidden = false;
   document.querySelector("main.wrap").hidden = false;

@@ -1654,3 +1654,34 @@ a.install-app{display:block;text-decoration:none}a.install-app[hidden]{display:n
 .guia-dlg .seg{flex-wrap:wrap}
 @media (max-width:620px){.guia-dir{grid-template-columns:1fr 100px}.comp-opts{width:100%}.comp-opts button{flex:1;padding:8px 6px;white-space:nowrap}}
 @media (prefers-color-scheme:dark){.comp-aviso{background:#3a2c10;color:#ffd58a}}
+
+/* ---- Mis ventas (vendedora): cada venta con sus productos ---- */
+.mis-ventas .toolbar{flex-wrap:wrap;gap:10px}
+.mis-venta{border:1px solid var(--line);border-radius:10px;margin-top:8px;background:var(--surface)}
+.mis-venta>summary{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:10px 12px;cursor:pointer;list-style:none}
+.mis-venta>summary::-webkit-details-marker{display:none}
+.mis-venta>summary::before{content:"▸";color:var(--muted)}
+.mis-venta[open]>summary::before{content:"▾"}
+.mis-cuando{font-weight:600}
+.mis-folio,.mis-cli{color:var(--muted)}
+.mis-cli{flex:1 1 120px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mis-tot{margin-left:auto;font-size:1.05em}
+.mis-venta.anulada .mis-tot,.mis-venta.anulada .mis-items td{text-decoration:line-through;color:var(--muted)}
+.mis-items{width:100%;border-collapse:collapse;font-size:.93em}
+.mis-items th,.mis-items td{padding:6px 12px;border-top:1px solid var(--line);text-align:left}
+.mis-items th{color:var(--muted);font-weight:500}
+.mis-items .num{text-align:right;white-space:nowrap}
+.mis-items tfoot td{font-weight:700}
+.mis-desc td{color:var(--muted)}
+.mis-datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px 16px;padding:10px 12px;border-top:1px solid var(--line)}
+.mis-datos span{display:block;color:var(--muted);font-size:.85em}
+.mis-acc{display:flex;align-items:end}
+.mis-pu-m{display:none}
+@media (max-width:560px){.mis-items th,.mis-items td{padding:6px 8px}.mis-items td:first-child{overflow-wrap:break-word;word-break:normal}.mis-pu{display:none}.mis-pu-m{display:block;color:var(--muted);font-size:.85em}.mis-cli{flex-basis:100%;order:3}}
+
+/* ---- Ventas «Por día» (administrador) ---- */
+.sales-dia{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:4px 0 12px}
+.sales-dia-nav{display:flex;align-items:center;gap:6px}
+.sales-dia-nav input[type=date]{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg);font:inherit}
+.sales-dia-nombre{font-size:1.05em;text-transform:none}
+.sales-dia-nombre::first-letter{text-transform:uppercase}

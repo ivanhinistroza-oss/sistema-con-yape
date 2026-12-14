@@ -3,15 +3,26 @@ let salesPeriod = store.get("mostrador.salesPeriod") || "30d";
 let salesCompare = store.get("mostrador.salesCompare") || "prev"; // prev | year | none
 let salesMetric = "total"; // total (importe) | count (número de ventas)
 let salesTopMode = "units", salesQ = "", salesSort = "fecha", salesDir = -1, salesLimit = 25;
-const salesPeriods = [["today", "Hoy"], ["7d", "7 días"], ["30d", "30 días"], ["month", "Este mes"], ["all", "Todo"]];
+const salesPeriods = [["today", "Hoy"], ["day", "Por día"], ["7d", "7 días"], ["30d", "30 días"], ["month", "Este mes"], ["all", "Todo"]];
 const salesCompares = [["prev", "Período anterior"], ["year", "Año pasado"], ["none", "Sin comparar"]];
 const DIA_MS = 86400000;
 const dayStart = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+// «Por día»: un solo día completo (por defecto ayer); no se guarda, al volver a abrir empieza otra vez en ayer
+const isoDiaLocal = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+let salesDia = isoDiaLocal(addDays(dayStart(new Date()), -1));
+const salesDiaFecha = () => { const [y, m, d] = salesDia.split("-").map(Number); return new Date(y, m - 1, d); };
+const salesUnDia = () => salesPeriod === "today" || salesPeriod === "day";
+function salesDiaNombre(d) {
+  const hoy = dayStart(new Date()), dif = Math.round((hoy - dayStart(d)) / DIA_MS);
+  const txt = d.toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long", year: d.getFullYear() === hoy.getFullYear() ? undefined : "numeric" });
+  return (dif === 0 ? "Hoy, " : dif === 1 ? "Ayer, " : dif === 2 ? "Anteayer, " : "") + txt;
+}
 const enRango = (n, r) => { const d = new Date(n.fecha); return !Number.isNaN(d.getTime()) && d >= r.start && d <= r.end; };
 // el período elegido va desde su primer día hasta este momento
 function salesRange() {
   if (salesPeriod === "all") return null;
+  if (salesPeriod === "day") { const start = salesDiaFecha(); return { start, end: new Date(addDays(start, 1) - 1), days: 1 }; }
   const now = new Date(), hoy = dayStart(now);
   const start = salesPeriod === "7d" ? addDays(hoy, -6) : salesPeriod === "30d" ? addDays(hoy, -29)
     : salesPeriod === "month" ? new Date(hoy.getFullYear(), hoy.getMonth(), 1) : hoy;
@@ -29,7 +40,7 @@ function salesCompareRange() {
   let end = new Date(start.getTime() + (r.end - r.start));
   // un mes anterior más corto (febrero) no se mete en el mes siguiente
   if (salesPeriod === "month" && salesCompare === "prev") end = new Date(Math.min(end, new Date(start.getFullYear(), start.getMonth() + 1, 1) - 1));
-  const corto = salesCompare === "year" ? "Año pasado" : salesPeriod === "today" ? "Ayer" : salesPeriod === "month" ? "Mes anterior" : "Período anterior";
+  const corto = salesCompare === "year" ? "Año pasado" : salesPeriod === "today" ? "Ayer" : salesPeriod === "day" ? "Día anterior" : salesPeriod === "month" ? "Mes anterior" : "Período anterior";
   return { start, end, days: r.days, corto };
 }
 // el vendedor (sin estadísticas) solo ve las notas que emitió él
@@ -128,7 +139,7 @@ function salesTipTxt(b, pb, unit, cmp) {
 function renderSalesChart(notes, prevNotes, cmp) {
   const r = salesRange(), now = new Date();
   let unit = "day", start = r && r.start, length = r ? r.days : 1;
-  if (salesPeriod === "today") { unit = "hour"; length = 24; }
+  if (salesUnDia()) { unit = "hour"; length = 24; }
   else if (!r) {
     const fechas = notes.map(n => new Date(n.fecha)).filter(d => !Number.isNaN(d.getTime()));
     start = dayStart(fechas.length ? new Date(Math.min(...fechas)) : now);
@@ -158,7 +169,7 @@ function renderSalesChart(notes, prevNotes, cmp) {
   const titulo = unit === "hour" ? "Ventas por hora" : unit === "week" ? "Ventas por semana" : "Ventas por día";
   const sinVentas = !cur.some(b => b.count) && !(prev || []).some(b => b.count);
   const leyenda = [
-    `<span><i></i>${salesPeriod === "today" ? "Hoy" : "Este período"}</span>`,
+    `<span><i></i>${salesPeriod === "today" ? "Hoy" : salesPeriod === "day" ? esc(r.start.toLocaleDateString("es", { weekday: "short", day: "numeric", month: "short" })) : "Este período"}</span>`,
     prev ? `<span><i class="prev"></i>${esc(cmp.corto)}</span>` : "",
     trend ? `<span><i class="line"></i>Tendencia</span>` : "",
   ].join("");
@@ -177,7 +188,7 @@ function renderSalesChart(notes, prevNotes, cmp) {
 }
 // qué días de la semana se vende más, comparado con el otro período
 function renderWeekdays(notes, prevNotes, cmp) {
-  if (salesPeriod === "today") return "";
+  if (salesUnDia()) return "";
   const dias = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"], largos = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
   const sumar = list => {
     const a = dias.map(() => ({ total: 0, count: 0 }));
@@ -237,7 +248,7 @@ function renderVendedores(notes, prevNotes, cmp) {
   const cambio = d => `<td class="num">${deltaHtml(d.total, prior.get(d.label)?.total || 0) || "—"}</td>`;
   const stack = rows.filter(d => d.total > 0).map((d, i) => `<span style="flex-grow:${d.total};background:${color(i)}" data-tip="${esc(d.label + "\n" + money(d.total) + " · " + pct(d) + " %\n" + qty(d.count) + (d.count === 1 ? " venta" : " ventas"))}"></span>`).join("");
   const filas = rows.map((d, i) => `<tr data-tip="${esc(d.label + ": " + money(d.total))}"><td><i class="sw" style="background:${color(i)}"></i>${esc(d.label)}</td><td class="num">${money(d.total)}</td><td class="num">${pct(d)} %</td><td class="num">${qty(d.count)}</td><td class="num notas">${qty(d.und)}</td>${prior ? cambio(d) : ""}</tr>`).join("");
-  const titulo = salesPeriod === "today" ? "Ventas de hoy por vendedor" : "Por vendedor";
+  const titulo = salesPeriod === "today" ? "Ventas de hoy por vendedor" : salesPeriod === "day" ? "Ventas del día por vendedor" : "Por vendedor";
   return `<section class="dash-card sales-sellers"><div class="dash-heading"><h2>${titulo}</h2><span class="dash-subtitle">según quién emitió la nota · sin contar anuladas</span></div>
     <div class="pay-stack" role="img" aria-label="Reparto por vendedor; los montos están en la tabla">${stack}</div>
     <div class="pay-wrap"><table class="pay-table"><thead><tr><th>Vendedor</th><th class="num">Vendido</th><th class="num">%</th><th class="num">Ventas</th><th class="num notas">Unidades</th>${prior ? `<th class="num" title="${esc("Cambio vs. " + cmp.corto.toLowerCase())}">Cambio</th>` : ""}</tr></thead><tbody>${filas}</tbody></table></div></section>`;
@@ -246,7 +257,7 @@ function renderVendedores(notes, prevNotes, cmp) {
 // (x de 0 a 1). Describe el período, no predice. Diseñada junto con Codex.
 function salesTrend(buckets, weekly) {
   const n = buckets.length;
-  if (salesPeriod === "today" || n < 5) return null;
+  if (salesUnDia() || n < 5) return null;
   // un día de la semana sin ninguna venta en todo el período se toma como día de descanso y no cuenta
   let rest = [];
   if (!weekly) {
@@ -344,12 +355,59 @@ function renderSalesTable(notes) {
   const units=notes.reduce((a,n)=>a+(n.estado==="anulada"?0:n.items.reduce((b,i)=>b+n2(i.cant),0)),0),total=notes.reduce((a,n)=>a+(n.estado==="anulada"?0:n2(n.total)),0);
   return `<div class="toolbar"><h2 style="margin-right:auto">Todas las ventas</h2><input class="grow" type="search" id="salesSearch" placeholder="Buscar cliente, folio o producto" value="${esc(salesQ)}"><button class="btn" id="salesExport">Exportar Excel</button></div><div class="summary-table-wrap"><table class="summary-table sales-table"><thead><tr>${columns.map(([key,title])=>`<th><button data-sales-sort="${key}">${title}${salesSort===key?(salesDir===1?" ↑":" ↓"):""}</button></th>`).join("")}</tr></thead><tbody>${body||`<tr><td colspan="9" class="sales-empty">Aún no hay ventas en este período. <button class="btn primary" data-view="venta">Nueva venta</button></td></tr>`}</tbody><tfoot><tr><td colspan="4">Totales del período</td><td class="num">${qty(units)}</td><td class="num">${money(total)}</td><td colspan="3"></td></tr></tfoot></table></div>${shown.length<rows.length?`<div class="toolbar" style="justify-content:center;margin-top:12px"><button class="btn" id="salesMore">Mostrar más</button></div>`:""}`;
 }
+// «Mis ventas» (vendedora sin estadísticas): sus propias ventas, una por una, con cada producto
+const misPeriods = [["today", "Hoy"], ["7d", "7 días"], ["30d", "30 días"], ["month", "Este mes"]];
+let misPeriod = store.get("mostrador.misPeriod") || "today", misAbiertas = new Map(); // id → abierta o cerrada (las de hoy empiezan abiertas)
+if (!misPeriods.some(([k]) => k === misPeriod)) misPeriod = "today";
+function misVentaHtml(n) {
+  const anulada = n.estado === "anulada", d = new Date(n.fecha), hoy = d.toDateString() === new Date().toDateString();
+  const cuando = (hoy ? "Hoy" : d.toLocaleDateString("es", { weekday: "short", day: "numeric", month: "short" })) + ", " + d.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" });
+  const lineas = (n.items || []).filter(i => i.nombre !== "Descuento" || n2(i.precio) >= 0);
+  const desc = (n.items || []).filter(i => i.nombre === "Descuento" && n2(i.precio) < 0).reduce((a, i) => a + n2(i.precio) * n2(i.cant || 1), 0);
+  const und = lineas.reduce((a, i) => a + n2(i.cant), 0);
+  const pagos = Array.isArray(n.pagos) && n.pagos.length ? n.pagos.map(p => esc(p.medio) + " " + money(p.monto)).join(" + ") : esc(n.pago || PAGO_SIN_DATO);
+  const comp = n.comprobante && typeof compNumTxt === "function" ? (typeof COMP_TIPOS !== "undefined" && COMP_TIPOS[compTipoDe(n.comprobante)] ? COMP_TIPOS[compTipoDe(n.comprobante)].corto + " " : "") + compNumTxt(n.comprobante) : "";
+  const abierta = misAbiertas.has(n.id) ? misAbiertas.get(n.id) : hoy && !anulada;
+  return `<details class="mis-venta${anulada ? " anulada" : ""}" data-mis-venta="${esc(n.id)}"${abierta ? " open" : ""}>
+    <summary><span class="mis-cuando">${esc(cuando)}</span><span class="mis-folio">${esc(folioTxt(n.folio))}${comp ? " · " + esc(comp) : ""}</span><span class="mis-cli">${esc(n.cliente || "Público en general")}</span><b class="mis-tot num">${money(n.total)}</b>${anulada ? `<span class="chip out">Anulada</span>` : ""}</summary>
+    <table class="mis-items"><thead><tr><th>Producto</th><th class="num">Cant.</th><th class="num mis-pu">Precio</th><th class="num">Importe</th></tr></thead><tbody>
+      ${lineas.map(i => `<tr><td>${esc(i.nombre || "Producto")}<small class="mis-pu-m">${money(i.precio)} c/u</small></td><td class="num">${qty(i.cant)}${i.unidad && i.unidad !== "und" ? " " + esc(i.unidad) : ""}</td><td class="num mis-pu">${money(i.precio)}</td><td class="num">${money(n2(i.precio) * n2(i.cant))}</td></tr>`).join("")}
+      ${desc ? `<tr class="mis-desc"><td colspan="2">Descuento</td><td class="mis-pu"></td><td class="num">${money(desc)}</td></tr>` : ""}
+    </tbody><tfoot><tr><td>Total</td><td class="num">${qty(und)}</td><td class="mis-pu"></td><td class="num">${money(n.total)}</td></tr></tfoot></table>
+    <div class="mis-datos">
+      <div><span>Pago</span><b>${pagos}${n.yapeNombre ? ` · Yape de ${esc(n.yapeNombre)}` : ""}</b></div>
+      ${n.doc ? `<div><span>Documento</span><b>${esc(n.doc)}</b></div>` : ""}
+      ${n.recibido != null && n2(n.recibido) > 0 ? `<div><span>Recibido / vuelto</span><b>${money(n.recibido)} / ${money(n.vuelto || 0)}</b></div>` : ""}
+      ${n.obs ? `<div><span>Observación</span><b>${esc(n.obs)}</b></div>` : ""}
+      ${hoy && !anulada ? `<div class="mis-acc"><button class="btn sm" data-sales-note="${esc(n.id)}">Ver nota e imprimir</button></div>` : ""}
+    </div>
+  </details>`;
+}
+function misVentasHtml(notes) {
+  const q = norm(salesQ);
+  const rows = notes.filter(n => !q || norm([folioTxt(n.folio), n.cliente, n.doc, n.pago, n.comprobante && compNumTxt(n.comprobante), ...(n.items || []).map(i => i.nombre)].join(" ")).includes(q))
+    .sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+  const shown = rows.slice(0, salesLimit);
+  return `<section class="dash-card mis-ventas"><div class="toolbar"><div class="dash-heading" style="margin-right:auto"><h2>Detalle de mis ventas</h2><span class="dash-subtitle">${qty(rows.length)} ${rows.length === 1 ? "venta" : "ventas"} · toca una para ver o esconder sus productos</span></div><input class="grow" type="search" id="salesSearch" placeholder="Buscar cliente, nota o producto" value="${esc(salesQ)}"></div>
+    ${shown.length ? shown.map(misVentaHtml).join("") : `<div class="sales-empty">${q ? "Ninguna venta coincide con la búsqueda." : "Aún no tienes ventas en este período."} <button class="btn primary" data-view="venta">Nueva venta</button></div>`}
+    ${shown.length < rows.length ? `<div class="toolbar" style="justify-content:center;margin-top:12px"><button class="btn" id="salesMore">Mostrar más</button></div>` : ""}</section>`;
+}
+// barra para elegir el día en «Por día»: Ayer, Anteayer, flechas y calendario
+function salesDiaBarHtml() {
+  const d = salesDiaFecha(), hoy = dayStart(new Date()), dif = Math.round((hoy - d) / DIA_MS);
+  return `<div class="sales-dia"><div class="sales-dia-nav">
+    <button class="btn sm" data-sales-dia="-1" aria-label="Día anterior">‹</button>
+    <input type="date" id="salesDiaInput" value="${salesDia}" max="${isoDiaLocal(hoy)}" aria-label="Elegir el día">
+    <button class="btn sm" data-sales-dia="1" aria-label="Día siguiente"${dif <= 0 ? " disabled" : ""}>›</button></div>
+    <div class="seg"><button data-sales-dia-ir="1" aria-pressed="${dif === 1}">Ayer</button><button data-sales-dia-ir="2" aria-pressed="${dif === 2}">Anteayer</button></div>
+    <b class="sales-dia-nombre">${esc(salesDiaNombre(d))}</b></div>`;
+}
 let salesSoloHoyUsado = false;
 function renderVentas() {
-  // el vendedor (sin estadísticas) solo ve lo vendido hoy en la tienda: sin otros períodos ni comparaciones
+  // el vendedor (sin estadísticas) ve «Mis ventas»: solo las suyas, sin comparar con otros períodos
   const soloHoy = !puede("estadisticas.ver");
-  if (soloHoy && !exigir("ventas.hoy", "ver las ventas del día")) return;
-  if (soloHoy) { salesPeriod = "today"; salesCompare = "none"; salesSoloHoyUsado = true; }
+  if (soloHoy && !exigir("ventas.hoy", "ver tus ventas")) return;
+  if (soloHoy) { salesPeriod = misPeriod; salesCompare = "none"; salesSoloHoyUsado = true; }
   else if (salesSoloHoyUsado) { salesPeriod = store.get("mostrador.salesPeriod") || "30d"; salesCompare = store.get("mostrador.salesCompare") || "prev"; salesSoloHoyUsado = false; }
   chartTip.hidden = true;
   const hadSearchFocus = document.activeElement && document.activeElement.id === "salesSearch";
@@ -357,12 +415,12 @@ function renderVentas() {
   const cargando = !!(notasEscuchar && notasDesde !== notasInicio && notasDeCache);
   const el = $("#v-ventas"), notes = salesInPeriod(), cmp = salesCompareRange(), prevNotes = cmp && cargando ? "loading" : salesCompareNotes(cmp);
   const fecha = d => d.toLocaleDateString("es", { day: "numeric", month: "short", year: salesCompare === "year" ? "numeric" : undefined });
-  const rango = !cmp ? "" : salesPeriod === "today"
+  const rango = !cmp ? "" : salesPeriod === "day" ? fecha(cmp.start) + ", el día completo" : salesPeriod === "today"
     ? fecha(cmp.start) + ", hasta las " + cmp.end.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })
     : fecha(cmp.start) + " al " + fecha(cmp.end) + ", hasta la misma hora";
   const todo = salesPeriod === "all";
   const compara = `<div class="sales-compare"><span>Comparar con</span><div class="seg">${salesCompares.map(([k, l]) => `<button data-sales-compare="${k}" aria-pressed="${todo ? k === "none" : salesCompare === k}"${todo && k !== "none" ? " disabled" : ""}>${l}</button>`).join("")}</div><span class="muted">${todo ? "Elige un período para comparar." : esc(rango)}</span></div>`;
-  el.innerHTML = `<div class="toolbar"><div class="rv-head" style="margin-right:auto"><h1>${soloHoy ? "Mis ventas de hoy" : "Ventas"}</h1><p class="rv-sub">${soloHoy ? "Lo que vendiste tú hoy" : "Cuánto vendiste y cómo vas"}</p></div>${soloHoy ? "" : `<div class="seg">${salesPeriods.map(([key, label]) => `<button data-sales-period="${key}" aria-pressed="${salesPeriod === key}">${label}</button>`).join("")}</div>`}</div>${soloHoy ? "" : compara}${notasAviso()}${salesKpis(notes, prevNotes, cmp)}${renderSalesChart(notes, prevNotes, cmp)}<div class="dash-grid sales-pair">${renderWeekdays(notes, prevNotes, cmp)}${renderPagos(notes, prevNotes, cmp)}</div>${soloHoy ? "" : renderVendedores(notes, prevNotes, cmp)}${renderTopProducts(notes, prevNotes, cmp)}${renderSalesTable(notes)}`;
+  el.innerHTML = `<div class="toolbar"><div class="rv-head" style="margin-right:auto"><h1>${soloHoy ? "Mis ventas" : "Ventas"}</h1><p class="rv-sub">${soloHoy ? "Todo lo que vendiste tú, con cada producto" : salesPeriod === "day" ? "Lo vendido en un solo día" : "Cuánto vendiste y cómo vas"}</p></div><div class="seg">${(soloHoy ? misPeriods : salesPeriods).map(([key, label]) => `<button data-sales-period="${key}" aria-pressed="${salesPeriod === key}">${label}</button>`).join("")}</div></div>${!soloHoy && salesPeriod === "day" ? salesDiaBarHtml() : ""}${soloHoy ? "" : compara}${notasAviso()}${salesKpis(notes, prevNotes, cmp)}${soloHoy ? misVentasHtml(notes) : ""}${renderSalesChart(notes, prevNotes, cmp)}<div class="dash-grid sales-pair">${renderWeekdays(notes, prevNotes, cmp)}${renderPagos(notes, prevNotes, cmp)}</div>${soloHoy ? "" : renderVendedores(notes, prevNotes, cmp)}${renderTopProducts(notes, prevNotes, cmp)}${soloHoy ? "" : renderSalesTable(notes)}`;
   if (hadSearchFocus) { const input = $("#salesSearch"); input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
 }
 // detalle al pasar el mouse o tocar una barra: un solo cuadro flotante para toda la vista
@@ -385,18 +443,26 @@ function chartTipMove(e) {
 }
 $("#v-ventas").addEventListener("pointermove", chartTipMove);
 $("#v-ventas").addEventListener("pointerdown", chartTipMove);
+$("#v-ventas").addEventListener("toggle", e => { const d = e.target; if (d.dataset && d.dataset.misVenta) misAbiertas.set(d.dataset.misVenta, d.open); }, true);
 $("#v-ventas").addEventListener("pointerleave", () => { chartTip.hidden = true; });
 addEventListener("scroll", () => { chartTip.hidden = true; }, { passive: true });
+$("#v-ventas").addEventListener("change", e => {
+  if (e.target.id !== "salesDiaInput" || !/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) return;
+  salesDia = e.target.value > isoDiaLocal(new Date()) ? isoDiaLocal(new Date()) : e.target.value; salesLimit = 25; renderVentas();
+});
 $("#v-ventas").addEventListener("input", e => { if (e.target.id === "salesSearch") { salesQ = e.target.value; salesLimit = 25; renderVentas(); } });
 $("#v-ventas").addEventListener("click", e => {
   const t = e.target.closest("button, tr[data-sales-note]");
   if (!t) return;
   if (t.dataset.view) return go(t.dataset.view);
+  if (t.dataset.salesPeriod && !puede("estadisticas.ver")) { misPeriod = t.dataset.salesPeriod; store.set("mostrador.misPeriod", misPeriod); salesLimit = 25; return renderVentas(); }
   if (t.dataset.salesPeriod) { salesPeriod = t.dataset.salesPeriod; store.set("mostrador.salesPeriod", salesPeriod); salesLimit = 25; return renderVentas(); }
   if (t.dataset.salesCompare) { salesCompare = t.dataset.salesCompare; store.set("mostrador.salesCompare", salesCompare); return renderVentas(); }
   if (t.dataset.salesMetric) { salesMetric = t.dataset.salesMetric; return renderVentas(); }
   if (t.dataset.salesMode) { salesTopMode = t.dataset.salesMode; return renderVentas(); }
   if (t.dataset.salesSort) { if (salesSort === t.dataset.salesSort) salesDir *= -1; else { salesSort = t.dataset.salesSort; salesDir = t.dataset.salesSort === "fecha" ? -1 : 1; } return renderVentas(); }
+  if (t.dataset.salesDia) { const d = addDays(salesDiaFecha(), Number(t.dataset.salesDia)); if (d <= new Date()) salesDia = isoDiaLocal(d); salesLimit = 25; return renderVentas(); }
+  if (t.dataset.salesDiaIr) { salesDia = isoDiaLocal(addDays(dayStart(new Date()), -Number(t.dataset.salesDiaIr))); salesLimit = 25; return renderVentas(); }
   if (t.id === "salesMore") { salesLimit += 25; return renderVentas(); }
   if (t.id === "salesExport") return exportSalesCsv(salesInPeriod(), t);
   if (t.dataset.salesNote) { S.selNote = t.dataset.salesNote; return go("notas"); }

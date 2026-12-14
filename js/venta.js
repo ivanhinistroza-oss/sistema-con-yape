@@ -34,9 +34,9 @@ function pagoResumen(notes) {
   return [...totals.values()].sort((a, b) => b.total - a.total);
 }
 const blankDraft = () => ({ cliente: "", doc: "", obs: "", pago: PAGO_INICIAL, recibido: "", descuento: "", comp: "nota", dirCliente: "", items: [] });
-let draft = store.get("mostrador.draft") || blankDraft();
+let draft = blankDraft(); // el de cada tienda y cuenta lo carga cargarBorradoresCuenta (base.js)
 let pickQ = "", pickTimer = 0, saleCategory = "", salePickProductId = null, saleShowAll = false;
-const saveDraft = () => store.set("mostrador.draft", draft);
+const saveDraft = () => guardarBorrador("mostrador.draft", draft);
 const nextFolio = () => S.notes.reduce((m, n) => Math.max(m, n2(n.folio)), notasFolioMax) + 1;
 const draftSubtotal = () => draft.items.reduce((a, i) => a + n2(i.cant) * n2(i.precio), 0);
 // descuento de la venta en soles: al emitir se guarda como una línea negativa (igual que el de una cotización)

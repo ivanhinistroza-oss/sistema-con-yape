@@ -1,5 +1,5 @@
 // Las funciones de Firebase Auth que usa Mostrador, sobre las cuentas de Cimiento.
-import { errorCon, escucharSesion, guardarSesion, pedir, sesionActual } from "./nucleo.js";
+import { errorCon, escucharSesion, guardarSesion, pedir, salirDeEsteEquipo, sesionActual } from "./nucleo.js";
 
 const CLAVE_NOMBRE = "mostrador.cimiento.nombre";
 const auth = { currentUser: null, languageCode: "es" };
@@ -52,10 +52,15 @@ export async function signInWithEmailAndPassword(_auth, email, password) {
   } catch (e) { throw traducir(e, "entrar"); }
 }
 
+// Cierra la sesión solo en esta pestaña/equipo. Antes llamaba a /auth/v1/logout, que en Cimiento corta la cuenta
+// en TODOS los equipos (por eso al cambiar de cuenta en un equipo se cerraban los demás).
 export async function signOut() {
-  // Aunque no haya internet, en este equipo la sesión se cierra.
+  await salirDeEsteEquipo();
+}
+// Para cuando se pierde un celular: corta esta cuenta en todos los equipos.
+export async function signOutEverywhere() {
   await pedir("/auth/v1/logout", { method: "POST", body: {} }).catch(() => {});
-  guardarSesion(null);
+  await salirDeEsteEquipo();
 }
 
 export async function updateProfile(user, { displayName }) {

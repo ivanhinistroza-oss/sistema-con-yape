@@ -3,8 +3,8 @@
 // actualiza el costo de compra. No cambia nombres ni precios. Con Cimiento va en una sola operación
 // (movimiento) que también funciona sin internet y se envía sola al volver la conexión.
 let ingresoQ = "", ingresoEnviando = false;
-let ingreso = store.get("mostrador.ingreso") || { items: [] }; // items: [{ pid, cant: { [variantId|""]: "texto" }, costo: "" }]
-const ingresoGuardar = () => store.set("mostrador.ingreso", ingreso);
+let ingreso = { items: [] }; // por tienda y cuenta: cargarBorradoresCuenta (base.js); // items: [{ pid, cant: { [variantId|""]: "texto" }, costo: "" }]
+const ingresoGuardar = () => guardarBorrador("mostrador.ingreso", ingreso);
 const ingresoNum = t => { const s = String(t ?? "").trim().replace(",", "."); return /^\d+(\.\d{1,3})?$/.test(s) ? Number(s) : null; };
 
 // líneas válidas del borrador: solo productos y variantes que siguen existiendo y cantidades mayores que cero

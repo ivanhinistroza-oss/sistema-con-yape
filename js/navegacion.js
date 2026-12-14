@@ -15,6 +15,7 @@ function go(view) {
   window.scrollTo({ top: 0 });
 }
 function renderAll() {
+  cargarBorradoresCuenta();
   $("#bizName").textContent = S.settings.negocio;
   if (S.view === "inventario") renderInventario();
   else if (S.view === "venta") renderVenta();

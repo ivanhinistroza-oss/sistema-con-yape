@@ -19,8 +19,9 @@ const compEmisorListo = (s = S.settings) => rucValido(s.ruc) && !!String(s.razon
 // Número siguiente de una serie: el mayor de las notas cargadas y el último que usó este equipo.
 // (Cuando se conecte SUNAT, el número lo debería dar el servidor para que dos equipos nunca repitan.)
 const CORR_KEY = "mostrador.correlativos";
-function corrLeer() { try { return JSON.parse(localStorage.getItem(CORR_KEY) || "{}"); } catch { return {}; } }
-function corrUsar(serie, numero) { const c = corrLeer(); if (!(n2(c[serie]) >= numero)) { c[serie] = numero; try { localStorage.setItem(CORR_KEY, JSON.stringify(c)); } catch {} } }
+// por tienda: otra tienda abierta en el mismo equipo tiene sus propios números
+function corrLeer() { try { return JSON.parse(localStorage.getItem(tiendaClave(CORR_KEY)) || "{}"); } catch { return {}; } }
+function corrUsar(serie, numero) { const c = corrLeer(); if (!(n2(c[serie]) >= numero)) { c[serie] = numero; try { localStorage.setItem(tiendaClave(CORR_KEY), JSON.stringify(c)); } catch {} } }
 function corrSiguiente(serie) {
   let max = n2(corrLeer()[serie]);
   S.notes.forEach(n => {

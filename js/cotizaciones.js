@@ -109,9 +109,9 @@ function csvText(rows) {
 // ---------- cotizaciones ----------
 const quoteNum = n => "COT-" + String(n).padStart(5, "0");
 const blankQuote = () => ({ id: null, numero: null, cliente: "", doc: "", telefono: "", direccion: "", validez: 15, descuento: "", obs: store.get("mostrador.quoteObs") || "", items: [] });
-let quoteEdit = store.get("mostrador.quoteDraft"); // null: se ve la lista; un objeto: se está armando una cotización
+let quoteEdit = null; // por tienda y cuenta: cargarBorradoresCuenta (base.js); // null: se ve la lista; un objeto: se está armando una cotización
 let quoteQ = "", quotePickQ = "", quoteBatchProductId = null, selQuote = null, quotesBlocked = false;
-const saveQuoteDraft = () => store.set("mostrador.quoteDraft", quoteEdit);
+const saveQuoteDraft = () => guardarBorrador("mostrador.quoteDraft", quoteEdit);
 const quoteSubtotal = q => (q.items || []).reduce((a, i) => a + n2(i.cant) * n2(i.precio), 0);
 const nextQuoteNum = () => S.quotes.reduce((m, q) => Math.max(m, n2(q.numero)), 0) + 1;
 function quoteExpiry(q) { const d = new Date(q.fecha || Date.now()); d.setDate(d.getDate() + (n2(q.validez) || 15)); return d; }
