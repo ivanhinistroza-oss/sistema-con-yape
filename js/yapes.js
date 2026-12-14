@@ -95,7 +95,7 @@ function yapeRedibujar() {
   yapeBadge();
   if (S.view === "yapes") renderYapes();
   // en Nueva venta solo se redibuja el bloque del Yape, para no mover lo que se está escribiendo
-  else if (S.view === "venta") { const box = $("#d-yape"); if (box) box.outerHTML = yapeSelectorHtml(); }
+  else if (S.view === "venta") { const box = $("#d-yape"); if (box) box.outerHTML = yapeSelectorHtml(); const sug = $("#d-yape-sug"); if (sug) sug.outerHTML = yapeSugerenciaHtml(); }
 }
 function yapeBadge() {
   const b = document.querySelector('nav.tabs button[data-view="yapes"] .yape-badge'); if (!b) return;
@@ -151,6 +151,12 @@ function yapeCartel(p, sinSonido) {
   });
 }
 function yapeCobrar(id) {
+  // si la venta en curso ya suma exactamente ese Yape, se cobra y emite de una vez
+  const p = yapeDatos && (yapeDatos.pagos || []).find(x => x.id === Number(id));
+  if (p && !p.usado_en && draft.items.length && draft.pago !== PAGO_DIVIDIDO && Math.abs(n2(p.monto) - draftTotal()) < 0.005) {
+    if (S.view !== "venta") go("venta");
+    return yapeCobrarYa(id);
+  }
   draft.pago = "Yape"; draft.recibido = ""; draft.yapeId = Number(id); saveDraft();
   if (S.view === "venta") renderVenta(); else go("venta");
   toast("Yape elegido. Agrega los productos y emite la venta.");
@@ -419,6 +425,51 @@ $("#v-yapes").addEventListener("submit", async e => {
   } catch (err) { yapeError = err.message; renderYapes(); }
 });
 
+// ---- en Nueva venta: cobrar con Yape en un toque ----
+// Si llegó un Yape libre por EXACTAMENTE el total en los últimos minutos, se muestra grande arriba del cobro con un
+// botón que elige ese Yape y emite la venta. Y si se elige «Yape» y hay uno solo así, queda elegido solo.
+const YAPE_SUGERIR_MIN = 30;
+function yapeSugeridos(total) {
+  if (!yapeSesion || !yapeDatos || !(total > 0)) return [];
+  const ahora = Date.now() + yapeDesfase;
+  return (yapeDatos.pagos || []).filter(p => !p.usado_en && Math.abs(n2(p.monto) - total) < 0.005)
+    .filter(p => { const t = new Date(p.recibido_en).getTime(); return Number.isFinite(t) && ahora - t <= YAPE_SUGERIR_MIN * 60000 && ahora - t > -300000; })
+    .sort((a, b) => new Date(b.recibido_en) - new Date(a.recibido_en));
+}
+function yapeHace(p) {
+  const min = Math.max(0, Math.round((Date.now() + yapeDesfase - new Date(p.recibido_en).getTime()) / 60000));
+  return min < 1 ? "recién" : "hace " + min + " min";
+}
+function yapeSugerenciaHtml() {
+  const vacio = `<div id="d-yape-sug" hidden></div>`;
+  yapeAutoElegir(); // si ya quedó elegido solo, no hace falta la tarjeta
+  if (!draft.items.length || draft.pago === PAGO_DIVIDIDO || (draft.pago === "Yape" && draft.yapeId)) return vacio;
+  const total = draftTotal(), lista = yapeSugeridos(total).slice(0, 3);
+  if (!lista.length) return vacio;
+  return `<div id="d-yape-sug" class="yape-sug" role="status">
+    <div class="yape-sug-tit"><span class="yape-sug-ico" aria-hidden="true">📱</span><div><b>${lista.length === 1 ? "Llegó un Yape por el total" : "Llegaron " + lista.length + " Yapes por el total"}</b><small>Toca el del cliente y la venta queda cobrada y emitida.</small></div></div>
+    ${lista.map(p => `<button type="button" class="yape-sug-btn" data-yape-cobrar="${p.id}"><span class="yape-sug-quien"><b>${esc(p.nombre || "Sin nombre")}</b><small>${yapeHace(p)} · ${yapeHora(p.recibido_en)}${yapeDeTienda(p)}</small></span><span class="yape-sug-accion">Cobrar ${money(p.monto)}</span></button>`).join("")}
+  </div>`;
+}
+// al elegir «Yape»: si hay un solo Yape reciente por el total, se elige solo
+function yapeAutoElegir() {
+  if (draft.pago !== "Yape" || draft.yapeId || !draft.items.length) return;
+  const lista = yapeSugeridos(draftTotal());
+  if (lista.length === 1) { draft.yapeId = lista[0].id; draft.yapeAuto = true; saveDraft(); }
+}
+async function yapeCobrarYa(id) {
+  draft.pago = "Yape"; draft.recibido = ""; draft.yapeId = Number(id); draft.yapeAuto = false; saveDraft();
+  renderVenta();
+  const b = $("#d-emit");
+  if (!b || b.disabled) return toast("Yape elegido. Revisa lo que falta y emite la venta.");
+  await emitNote(b);
+}
+$("#v-venta").addEventListener("click", e => {
+  const t = e.target.closest("button[data-yape-cobrar]"); if (!t) return;
+  e.stopPropagation(); t.disabled = true;
+  yapeCobrarYa(t.dataset.yapeCobrar).finally(() => { t.disabled = false; });
+}, true);
+
 // ---- en Nueva venta: elegir el Yape que pagó esta venta ----
 function yapeDeVenta() {
   if (!draft.yapeId || !yapeDatos) return null;
@@ -430,6 +481,7 @@ function yapeSelectorHtml() {
   const total = draftMontoYape() ?? round2(draft.items.reduce((a, i) => a + n2(i.cant) * n2(i.precio), 0));
   if (!yapeSesion) return `<div id="d-yape" class="yape-venta"><p>Para marcar el Yape del cliente como usado, <button type="button" class="linklike" data-view="yapes">entra a Yapes</button> con tu PIN.</p></div>`;
   if (!yapeDatos) return `<div id="d-yape" class="yape-venta"><p class="muted">${yapeError ? esc(yapeError) : "Cargando Yapes…"}</p></div>`;
+  yapeAutoElegir();
   const libres = (yapeDatos.pagos || []).filter(p => !p.usado_en);
   const elegido = yapeDeVenta();
   // los que coinciden con el total van primero
@@ -439,6 +491,7 @@ function yapeSelectorHtml() {
   return `<div id="d-yape" class="yape-venta">
     <div class="yape-venta-head"><b>Yape del cliente</b>${yapeCaptadorHtml().includes("bad") ? `<span class="yape-mini-bad">Celular de Yape sin conexión</span>` : ""}</div>
     ${aviso}
+    ${elegido && draft.yapeAuto && !aviso ? `<p class="yape-auto">✔ Elegido solo: es el único Yape por ${money(total)} de los últimos ${YAPE_SUGERIR_MIN} min.</p>` : ""}
     ${orden.length || elegido ? `<div class="yape-elegir" role="radiogroup" aria-label="Yape del cliente">
       ${orden.slice(0, 12).map(p => {
         const coincide = Math.abs(n2(p.monto) - total) < 0.005;
@@ -451,7 +504,7 @@ function yapeSelectorHtml() {
 $("#v-venta").addEventListener("click", e => {
   const t = e.target.closest("button[data-yape-elegir]"); if (!t) return;
   e.stopPropagation();
-  draft.yapeId = t.dataset.yapeElegir ? Number(t.dataset.yapeElegir) : null; saveDraft();
+  draft.yapeId = t.dataset.yapeElegir ? Number(t.dataset.yapeElegir) : null; draft.yapeAuto = false; saveDraft();
   const box = $("#d-yape"); if (box) box.outerHTML = yapeSelectorHtml();
 }, true);
 

@@ -1729,3 +1729,19 @@ dialog.ventas-dlg[open]{display:flex;flex-direction:column}
 .vd-venta.anulada .vd-items td,.vd-venta.anulada .vd-tot{text-decoration:line-through;color:var(--muted)}
 .vd-prods{border:1px solid var(--line);border-radius:10px}
 @media (max-width:560px){.vd-head{padding:12px}.vd-cuerpo{padding:10px 12px 16px}.vd-items td,.vd-items th{padding:5px 8px}}
+
+/* ---- Cobrar con Yape en un toque (Nueva venta) ---- */
+.yape-sug{margin:4px 0 12px;padding:12px;border-radius:14px;background:var(--yape-soft);border:2px solid var(--yape);display:grid;gap:8px}
+.yape-sug-tit{display:flex;gap:10px;align-items:center}
+.yape-sug-tit b{display:block;font-size:1.05em}
+.yape-sug-tit small{color:var(--muted)}
+.yape-sug-ico{font-size:1.6em}
+.yape-sug-btn{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:10px 12px;border:0;border-radius:12px;background:var(--yape);color:#fff;font:inherit;cursor:pointer;min-height:56px;text-align:left}
+.yape-sug-btn:disabled{opacity:.6;cursor:wait}
+.yape-sug-quien{display:grid;min-width:0}
+.yape-sug-quien b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.yape-sug-quien small{opacity:.85}
+.yape-sug-accion{flex:none;padding:8px 12px;border-radius:10px;background:#fff;color:var(--yape);font-weight:700;font-family:var(--f-mono)}
+.yape-auto{margin:0;color:#0b6b4a;font-weight:600}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .yape-sug-btn{color:#1d0a24}:root:not([data-theme="light"]) .yape-auto{color:#5fd3a5}}
+:root[data-theme="dark"] .yape-sug-btn{color:#1d0a24}:root[data-theme="dark"] .yape-auto{color:#5fd3a5}
