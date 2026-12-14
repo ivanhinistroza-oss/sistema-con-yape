@@ -1685,3 +1685,47 @@ a.install-app{display:block;text-decoration:none}a.install-app[hidden]{display:n
 .sales-dia-nav input[type=date]{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg);font:inherit}
 .sales-dia-nombre{font-size:1.05em;text-transform:none}
 .sales-dia-nombre::first-letter{text-transform:uppercase}
+
+/* ---- Ventas: detalle del día y «Ventas por fecha» (administrador) ---- */
+.mis-vend,.mis-pago{font-size:.85em;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--fg)}
+.mis-pago{background:transparent;border:1px solid var(--line);color:var(--muted)}
+.por-fecha-tabla tbody tr{cursor:pointer}
+.por-fecha-tabla tbody tr:hover{background:var(--accent-soft)}
+.por-fecha-tabla .pf-pagos{color:var(--muted);font-size:.9em}
+.sales-bar-col[data-sales-fecha]{cursor:pointer}
+@media (max-width:560px){.por-fecha-tabla{min-width:0;width:100%}.por-fecha-tabla th:nth-child(n+3):not(:nth-child(6)),.por-fecha-tabla td:nth-child(n+3):not(:nth-child(6)){display:none}.por-fecha-tabla td:first-child{overflow-wrap:normal;word-break:normal}.por-fecha-tabla small{display:block;white-space:normal;overflow-wrap:normal;word-break:normal}}
+
+/* ---- Ventana «Ventas en orden» ---- */
+.ver-fila{cursor:pointer}
+.pay-table tr.ver-fila:hover,.summary-stat.ver-fila:hover{background:var(--accent-soft)}
+dialog.ventas-dlg{width:min(820px,calc(100vw - 20px));max-height:calc(100dvh - 20px);overflow:hidden;border-radius:16px;box-shadow:0 24px 80px rgb(0 0 0 / .25)}
+dialog.ventas-dlg[open]{display:flex;flex-direction:column}
+.vd-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line)}
+.vd-head h2{margin:0;font:700 20px var(--f-display)}
+.vd-head p{margin:2px 0 0}
+.vd-acc{display:flex;gap:6px}
+.vd-cuerpo{overflow:auto;padding:14px 18px 20px;display:flex;flex-direction:column;gap:10px}
+.vd-cuerpo>*{flex-shrink:0}
+.vd-chips{display:flex;flex-wrap:wrap;gap:6px}
+.vd-chips button{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:999px;padding:5px 12px;font:inherit;font-size:.9em;cursor:pointer}
+.vd-chips button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.vd-resumen{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}
+.vd-resumen>div{background:var(--accent-soft);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column}
+.vd-resumen span{font-size:.85em;color:var(--muted)}
+.vd-resumen b{font-size:1.2em}
+.vd-dia{margin:10px 0 0;font-size:1em}
+.vd-venta{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.vd-cab{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:8px 12px;background:var(--bg)}
+.vd-cab span{color:var(--muted)}
+.vd-quien{font-size:.85em;padding:1px 8px;border-radius:999px;background:var(--accent-soft);color:var(--fg)!important}
+.vd-tot{margin-left:auto}
+.vd-items{width:100%;border-collapse:collapse;font-size:.93em}
+.vd-items td,.vd-items th{padding:5px 12px;border-top:1px solid var(--line);text-align:left}
+.vd-items th{color:var(--muted);font-weight:500}
+.vd-items .num{text-align:right;white-space:nowrap}
+.vd-desc td{color:var(--muted)}
+.vd-pie{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:7px 12px;border-top:1px solid var(--line);font-size:.9em;color:var(--muted)}
+.vd-pie b{color:var(--fg)}
+.vd-venta.anulada .vd-items td,.vd-venta.anulada .vd-tot{text-decoration:line-through;color:var(--muted)}
+.vd-prods{border:1px solid var(--line);border-radius:10px}
+@media (max-width:560px){.vd-head{padding:12px}.vd-cuerpo{padding:10px 12px 16px}.vd-items td,.vd-items th{padding:5px 8px}}

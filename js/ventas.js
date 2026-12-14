@@ -162,7 +162,7 @@ function renderSalesChart(notes, prevNotes, cmp) {
   const cada = unit === "hour" ? 2 : cur.length <= 10 ? 1 : Math.ceil(cur.length / 8);
   const bars = cur.map((b, i) => {
     const pb = prev && prev[i], v = salesVal(b);
-    return `<div class="sales-bar-col" data-tip="${esc(salesTipTxt(b, pb, unit, cmp))}">${pb && salesVal(pb) ? `<div class="sales-bar prev" style="height:${alto(salesVal(pb))}"></div>` : ""}<div class="sales-bar${v ? "" : " zero"}" style="${v ? "height:" + alto(v) : ""}"></div></div>`;
+    return `<div class="sales-bar-col"${unit === "day" && b.count ? ` data-sales-fecha="${isoDiaLocal(b.date)}" role="button" tabindex="0"` : ""} data-tip="${esc(salesTipTxt(b, pb, unit, cmp))}">${pb && salesVal(pb) ? `<div class="sales-bar prev" style="height:${alto(salesVal(pb))}"></div>` : ""}<div class="sales-bar${v ? "" : " zero"}" style="${v ? "height:" + alto(v) : ""}"></div></div>`;
   }).join("");
   const labels = cur.map((b, i) => `<span>${i % cada === 0 || i === cur.length - 1 && cur.length <= 10 ? esc(unit === "hour" ? b.hour + ":00" : b.date.toLocaleDateString("es", { day: "2-digit", month: "short" })) : ""}</span>`).join("");
   const ancho = Math.max(600, cur.length * (unit === "hour" ? 24 : 12));
@@ -223,7 +223,7 @@ function renderPagos(notes, prevNotes, cmp) {
   const total = rows.reduce((a, d) => a + d.total, 0) || 1;
   const pct = d => Math.round(d.total / total * 100);
   const stack = rows.filter(d => d.total > 0).map(d => `<span style="flex-grow:${d.total};background:${pagoColor(d.label)}" data-tip="${esc(d.label + "\n" + money(d.total) + " · " + pct(d) + " %\n" + qty(d.count) + (d.count === 1 ? " nota" : " notas"))}"></span>`).join("");
-  const filas = rows.map(d => `<tr data-tip="${esc(d.label + ": " + money(d.total))}"><td><i class="sw" style="background:${pagoColor(d.label)}"></i>${esc(d.label)}</td><td class="num">${money(d.total)}</td><td class="num">${pct(d)} %</td><td class="num notas">${qty(d.count)}</td>${prior ? `<td class="num">${deltaHtml(d.total, prior.get(d.label)?.total || 0) || "—"}</td>` : ""}</tr>`).join("");
+  const filas = rows.map(d => `<tr class="ver-fila" data-ver-pago="${esc(d.label)}" data-tip="${esc(d.label + ": " + money(d.total) + "\nToca para ver estas ventas")}"><td><i class="sw" style="background:${pagoColor(d.label)}"></i>${esc(d.label)}</td><td class="num">${money(d.total)}</td><td class="num">${pct(d)} %</td><td class="num notas">${qty(d.count)}</td>${prior ? `<td class="num">${deltaHtml(d.total, prior.get(d.label)?.total || 0) || "—"}</td>` : ""}</tr>`).join("");
   return `<section class="dash-card"><div class="dash-heading"><h2>Por medio de pago</h2><span class="dash-subtitle">sin contar anuladas</span></div>
     <div class="pay-stack" role="img" aria-label="Reparto por medio de pago; los montos están en la tabla">${stack}</div>
     <div class="pay-wrap"><table class="pay-table"><thead><tr><th>Medio</th><th class="num">Importe</th><th class="num">%</th><th class="num notas">Notas</th>${prior ? `<th class="num" title="${esc("Cambio vs. " + cmp.corto.toLowerCase())}">Cambio</th>` : ""}</tr></thead><tbody>${filas}</tbody></table></div></section>`;
@@ -247,7 +247,7 @@ function renderVendedores(notes, prevNotes, cmp) {
   const color = i => i < 5 ? `var(--c${i + 1})` : "var(--c-otro)";
   const cambio = d => `<td class="num">${deltaHtml(d.total, prior.get(d.label)?.total || 0) || "—"}</td>`;
   const stack = rows.filter(d => d.total > 0).map((d, i) => `<span style="flex-grow:${d.total};background:${color(i)}" data-tip="${esc(d.label + "\n" + money(d.total) + " · " + pct(d) + " %\n" + qty(d.count) + (d.count === 1 ? " venta" : " ventas"))}"></span>`).join("");
-  const filas = rows.map((d, i) => `<tr data-tip="${esc(d.label + ": " + money(d.total))}"><td><i class="sw" style="background:${color(i)}"></i>${esc(d.label)}</td><td class="num">${money(d.total)}</td><td class="num">${pct(d)} %</td><td class="num">${qty(d.count)}</td><td class="num notas">${qty(d.und)}</td>${prior ? cambio(d) : ""}</tr>`).join("");
+  const filas = rows.map((d, i) => `<tr class="ver-fila" data-ver-vendedor="${esc(d.label)}" data-tip="${esc(d.label + ": " + money(d.total) + "\nToca para ver sus ventas")}"><td><i class="sw" style="background:${color(i)}"></i>${esc(d.label)}</td><td class="num">${money(d.total)}</td><td class="num">${pct(d)} %</td><td class="num">${qty(d.count)}</td><td class="num notas">${qty(d.und)}</td>${prior ? cambio(d) : ""}</tr>`).join("");
   const titulo = salesPeriod === "today" ? "Ventas de hoy por vendedor" : salesPeriod === "day" ? "Ventas del día por vendedor" : "Por vendedor";
   return `<section class="dash-card sales-sellers"><div class="dash-heading"><h2>${titulo}</h2><span class="dash-subtitle">según quién emitió la nota · sin contar anuladas</span></div>
     <div class="pay-stack" role="img" aria-label="Reparto por vendedor; los montos están en la tabla">${stack}</div>
@@ -359,7 +359,7 @@ function renderSalesTable(notes) {
 const misPeriods = [["today", "Hoy"], ["7d", "7 días"], ["30d", "30 días"], ["month", "Este mes"]];
 let misPeriod = store.get("mostrador.misPeriod") || "today", misAbiertas = new Map(); // id → abierta o cerrada (las de hoy empiezan abiertas)
 if (!misPeriods.some(([k]) => k === misPeriod)) misPeriod = "today";
-function misVentaHtml(n) {
+function misVentaHtml(n, admin = false) {
   const anulada = n.estado === "anulada", d = new Date(n.fecha), hoy = d.toDateString() === new Date().toDateString();
   const cuando = (hoy ? "Hoy" : d.toLocaleDateString("es", { weekday: "short", day: "numeric", month: "short" })) + ", " + d.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" });
   const lineas = (n.items || []).filter(i => i.nombre !== "Descuento" || n2(i.precio) >= 0);
@@ -367,9 +367,9 @@ function misVentaHtml(n) {
   const und = lineas.reduce((a, i) => a + n2(i.cant), 0);
   const pagos = Array.isArray(n.pagos) && n.pagos.length ? n.pagos.map(p => esc(p.medio) + " " + money(p.monto)).join(" + ") : esc(n.pago || PAGO_SIN_DATO);
   const comp = n.comprobante && typeof compNumTxt === "function" ? (typeof COMP_TIPOS !== "undefined" && COMP_TIPOS[compTipoDe(n.comprobante)] ? COMP_TIPOS[compTipoDe(n.comprobante)].corto + " " : "") + compNumTxt(n.comprobante) : "";
-  const abierta = misAbiertas.has(n.id) ? misAbiertas.get(n.id) : hoy && !anulada;
+  const abierta = misAbiertas.has(n.id) ? misAbiertas.get(n.id) : admin ? misAbrirTodas && !anulada : hoy && !anulada;
   return `<details class="mis-venta${anulada ? " anulada" : ""}" data-mis-venta="${esc(n.id)}"${abierta ? " open" : ""}>
-    <summary><span class="mis-cuando">${esc(cuando)}</span><span class="mis-folio">${esc(folioTxt(n.folio))}${comp ? " · " + esc(comp) : ""}</span><span class="mis-cli">${esc(n.cliente || "Público en general")}</span><b class="mis-tot num">${money(n.total)}</b>${anulada ? `<span class="chip out">Anulada</span>` : ""}</summary>
+    <summary><span class="mis-cuando">${esc(cuando)}</span><span class="mis-folio">${esc(folioTxt(n.folio))}${comp ? " · " + esc(comp) : ""}</span><span class="mis-cli">${esc(n.cliente || "Público en general")}</span>${admin ? `<span class="mis-vend">${esc(n.vendedorNombre || "Sin vendedor")}</span><span class="mis-pago">${esc(n.pago || PAGO_SIN_DATO)}</span>` : ""}<b class="mis-tot num">${money(n.total)}</b>${anulada ? `<span class="chip out">Anulada</span>` : ""}</summary>
     <table class="mis-items"><thead><tr><th>Producto</th><th class="num">Cant.</th><th class="num mis-pu">Precio</th><th class="num">Importe</th></tr></thead><tbody>
       ${lineas.map(i => `<tr><td>${esc(i.nombre || "Producto")}<small class="mis-pu-m">${money(i.precio)} c/u</small></td><td class="num">${qty(i.cant)}${i.unidad && i.unidad !== "und" ? " " + esc(i.unidad) : ""}</td><td class="num mis-pu">${money(i.precio)}</td><td class="num">${money(n2(i.precio) * n2(i.cant))}</td></tr>`).join("")}
       ${desc ? `<tr class="mis-desc"><td colspan="2">Descuento</td><td class="mis-pu"></td><td class="num">${money(desc)}</td></tr>` : ""}
@@ -379,18 +379,129 @@ function misVentaHtml(n) {
       ${n.doc ? `<div><span>Documento</span><b>${esc(n.doc)}</b></div>` : ""}
       ${n.recibido != null && n2(n.recibido) > 0 ? `<div><span>Recibido / vuelto</span><b>${money(n.recibido)} / ${money(n.vuelto || 0)}</b></div>` : ""}
       ${n.obs ? `<div><span>Observación</span><b>${esc(n.obs)}</b></div>` : ""}
-      ${hoy && !anulada ? `<div class="mis-acc"><button class="btn sm" data-sales-note="${esc(n.id)}">Ver nota e imprimir</button></div>` : ""}
+      ${(hoy || admin) && !anulada ? `<div class="mis-acc"><button class="btn sm" data-sales-note="${esc(n.id)}">Ver nota e imprimir</button></div>` : ""}
     </div>
   </details>`;
 }
-function misVentasHtml(notes) {
+let misAbrirTodas = false; // detalle del día (administrador): empiezan cerradas salvo que se pida abrir todas
+function misVentasHtml(notes, admin = false) {
   const q = norm(salesQ);
-  const rows = notes.filter(n => !q || norm([folioTxt(n.folio), n.cliente, n.doc, n.pago, n.comprobante && compNumTxt(n.comprobante), ...(n.items || []).map(i => i.nombre)].join(" ")).includes(q))
+  const rows = notes.filter(n => !q || norm([folioTxt(n.folio), n.cliente, n.doc, n.pago, n.vendedorNombre, n.comprobante && compNumTxt(n.comprobante), ...(n.items || []).map(i => i.nombre)].join(" ")).includes(q))
     .sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
   const shown = rows.slice(0, salesLimit);
-  return `<section class="dash-card mis-ventas"><div class="toolbar"><div class="dash-heading" style="margin-right:auto"><h2>Detalle de mis ventas</h2><span class="dash-subtitle">${qty(rows.length)} ${rows.length === 1 ? "venta" : "ventas"} · toca una para ver o esconder sus productos</span></div><input class="grow" type="search" id="salesSearch" placeholder="Buscar cliente, nota o producto" value="${esc(salesQ)}"></div>
-    ${shown.length ? shown.map(misVentaHtml).join("") : `<div class="sales-empty">${q ? "Ninguna venta coincide con la búsqueda." : "Aún no tienes ventas en este período."} <button class="btn primary" data-view="venta">Nueva venta</button></div>`}
+  return `<section class="dash-card mis-ventas"><div class="toolbar"><div class="dash-heading" style="margin-right:auto"><h2>${admin ? "Detalle de ventas del día" : "Detalle de mis ventas"}</h2><span class="dash-subtitle">${qty(rows.length)} ${rows.length === 1 ? "venta" : "ventas"} · toca una para ver o esconder sus productos</span></div><input class="grow" type="search" id="salesSearch" placeholder="Buscar cliente, nota, ${admin ? "vendedor " : ""}o producto" value="${esc(salesQ)}">${admin && rows.length ? `<button class="btn" id="misAbrirTodas">${misAbrirTodas ? "Cerrar todas" : "Abrir todas"}</button>` : ""}${admin && puede("datos.exportar") ? `<button class="btn" id="salesExport">Exportar Excel</button>` : ""}</div>
+    ${shown.length ? shown.map(n => misVentaHtml(n, admin)).join("") : `<div class="sales-empty">${q ? "Ninguna venta coincide con la búsqueda." : admin ? "No hubo ventas este día." : "Aún no tienes ventas en este período."} <button class="btn primary" data-view="venta">Nueva venta</button></div>`}
     ${shown.length < rows.length ? `<div class="toolbar" style="justify-content:center;margin-top:12px"><button class="btn" id="salesMore">Mostrar más</button></div>` : ""}</section>`;
+}
+// administrador, períodos de varios días: una fila por fecha; «Ver detalle» abre ese día en «Por día»
+function salesPorFechaHtml(notes) {
+  const m = new Map();
+  notes.forEach(n => {
+    const d = new Date(n.fecha); if (Number.isNaN(d.getTime())) return;
+    const k = isoDiaLocal(d), f = m.get(k) || { k, d: dayStart(d), count: 0, anuladas: 0, total: 0, und: 0, pagos: new Map(), vend: new Set() };
+    if (n.estado === "anulada") f.anuladas++;
+    else {
+      f.count++; f.total = round2(f.total + n2(n.total));
+      f.und += (n.items || []).filter(i => i.nombre !== "Descuento").reduce((a, i) => a + n2(i.cant), 0);
+      pagoResumen([n]).forEach(x => f.pagos.set(x.label, round2((f.pagos.get(x.label) || 0) + x.total)));
+      if (n.vendedorNombre) f.vend.add(n.vendedorNombre);
+    }
+    m.set(k, f);
+  });
+  const filas = [...m.values()].sort((a, b) => b.d - a.d);
+  if (!filas.length) return "";
+  const fecha = d => { const t = salesDiaNombre(d); return t.charAt(0).toUpperCase() + t.slice(1); };
+  return `<section class="dash-card por-fecha"><div class="dash-heading"><h2>Ventas por fecha</h2><span class="dash-subtitle">toca un día (aquí o en el gráfico) para ver cada venta con sus productos</span></div>
+    <div class="summary-table-wrap"><table class="summary-table por-fecha-tabla"><thead><tr><th>Fecha</th><th class="num">Ventas</th><th class="num">Unidades</th><th>Medios de pago</th><th>Vendedores</th><th class="num">Total</th><th></th></tr></thead><tbody>
+    ${filas.map(f => `<tr data-sales-fecha="${f.k}"><td>${esc(fecha(f.d))}</td><td class="num">${qty(f.count)}${f.anuladas ? ` <small class="muted">(+${f.anuladas} anulada${f.anuladas === 1 ? "" : "s"})</small>` : ""}</td><td class="num">${qty(f.und)}</td><td class="pf-pagos">${[...f.pagos].sort((a, b) => b[1] - a[1]).map(([l, v]) => esc(l) + " " + money(v)).join(" · ") || "—"}</td><td>${esc([...f.vend].join(", ")) || "—"}</td><td class="num"><b>${money(f.total)}</b></td><td><button class="btn sm" data-sales-fecha="${f.k}">Ver detalle</button></td></tr>`).join("")}
+    </tbody><tfoot><tr><td>Total</td><td class="num">${qty(filas.reduce((a, f) => a + f.count, 0))}</td><td class="num">${qty(filas.reduce((a, f) => a + f.und, 0))}</td><td></td><td></td><td class="num">${money(filas.reduce((a, f) => a + f.total, 0))}</td><td></td></tr></tfoot></table></div></section>`;
+}
+// ---------- ventana «Ventas en orden»: cada venta por hora, con sus productos, precios y totales ----------
+// se abre al tocar un día (Ayer, Anteayer, calendario, «Ventas por fecha», barra del gráfico), una tarjeta de números,
+// un medio de pago o un vendedor. Filtros dentro: medio de pago y vendedor.
+let ventDlg = { notes: [], titulo: "", sub: "", pago: "", vend: "" };
+const ventOrden = l => [...l].sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
+// recargar: vuelve a buscar las ventas cuando llegan las de días que aún no estaban cargados
+function ventanaVentas(notes, titulo, sub, filtro = {}, recargar = null) {
+  ventDlg = { notes: ventOrden(notes), titulo, sub, pago: filtro.pago || "", vend: filtro.vend || "", recargar };
+  let d = $("#ventasDlg");
+  if (!d) {
+    d = document.createElement("dialog"); d.id = "ventasDlg"; d.className = "ventas-dlg";
+    d.addEventListener("click", e => {
+      if (e.target === d || e.target.closest("[data-vd-cerrar]")) return d.close();
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.vdPago != null) { ventDlg.pago = b.dataset.vdPago; return ventanaPintar(); }
+      if (b.dataset.vdVend != null) { ventDlg.vend = b.dataset.vdVend; return ventanaPintar(); }
+      if (b.dataset.salesNote) { S.selNote = b.dataset.salesNote; d.close(); return go("notas"); }
+      if (b.id === "vdImprimir") return ventanaImprimir();
+    });
+    document.body.append(d);
+  }
+  ventanaPintar();
+  if (!d.open) d.showModal();
+  d.querySelector(".vd-cuerpo").scrollTop = 0;
+}
+const ventPagos = n => pagoResumen([n]).map(x => x.label);
+const ventVend = n => n.vendedorNombre || "Sin registrar";
+function ventanaFiltradas() {
+  return ventDlg.notes.filter(n => (!ventDlg.pago || ventPagos(n).includes(ventDlg.pago)) && (!ventDlg.vend || ventVend(n) === ventDlg.vend));
+}
+function ventanaPintar() {
+  const d = $("#ventasDlg"), lista = ventanaFiltradas(), validas = lista.filter(n => n.estado !== "anulada");
+  const total = validas.reduce((a, n) => a + n2(n.total), 0);
+  const parte = ventDlg.pago ? validas.reduce((a, n) => a + pagoResumen([n]).filter(x => x.label === ventDlg.pago).reduce((b, x) => b + x.total, 0), 0) : 0;
+  const und = validas.reduce((a, n) => a + (n.items || []).filter(i => i.nombre !== "Descuento").reduce((b, i) => b + n2(i.cant), 0), 0);
+  const pagos = [...new Set(ventDlg.notes.flatMap(ventPagos))], vends = [...new Set(ventDlg.notes.map(ventVend))];
+  const chips = (lista, sel, attr, todos) => lista.length < 2 && !sel ? "" : `<div class="vd-chips"><button type="button" ${attr}="" aria-pressed="${!sel}">${todos}</button>${lista.map(x => `<button type="button" ${attr}="${esc(x)}" aria-pressed="${sel === x}">${esc(x)}</button>`).join("")}</div>`;
+  const varios = new Set(lista.map(n => new Date(n.fecha).toDateString())).size > 1;
+  let dia = "";
+  const ventas = lista.map(n => {
+    const f = new Date(n.fecha), anulada = n.estado === "anulada";
+    let cab = "";
+    if (varios && f.toDateString() !== dia) { dia = f.toDateString(); const t = salesDiaNombre(dayStart(f)); cab = `<h3 class="vd-dia">${esc(t.charAt(0).toUpperCase() + t.slice(1))}</h3>`; }
+    const lineas = (n.items || []).filter(i => i.nombre !== "Descuento" || n2(i.precio) >= 0);
+    const desc = (n.items || []).filter(i => i.nombre === "Descuento" && n2(i.precio) < 0).reduce((a, i) => a + n2(i.precio) * n2(i.cant || 1), 0);
+    const pago = Array.isArray(n.pagos) && n.pagos.length ? n.pagos.map(x => x.medio + " " + money(x.monto)).join(" + ") : (n.pago || PAGO_SIN_DATO);
+    const comp = n.comprobante && typeof compNumTxt === "function" ? " · " + compNumTxt(n.comprobante) : "";
+    return cab + `<article class="vd-venta${anulada ? " anulada" : ""}">
+      <div class="vd-cab"><b class="vd-hora">${esc(f.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" }))}</b><span>${esc(folioTxt(n.folio) + comp)}</span><span>${esc(n.cliente || "Público en general")}${n.doc ? " · " + esc(n.doc) : ""}</span><span class="vd-quien">${esc(ventVend(n))}</span>${anulada ? `<span class="chip out">Anulada</span>` : ""}<b class="vd-tot num">${money(n.total)}</b></div>
+      <table class="vd-items"><tbody>${lineas.map(i => `<tr><td>${esc(i.nombre || "Producto")}</td><td class="num">${qty(i.cant)} × ${money(i.precio)}</td><td class="num">${money(n2(i.precio) * n2(i.cant))}</td></tr>`).join("")}${desc ? `<tr class="vd-desc"><td>Descuento</td><td></td><td class="num">${money(desc)}</td></tr>` : ""}</tbody></table>
+      <div class="vd-pie"><span>Pago: <b>${esc(pago)}</b>${n.yapeNombre ? " · Yape de " + esc(n.yapeNombre) : ""}${n.recibido != null && n2(n.recibido) > 0 ? ` · recibió ${money(n.recibido)}, vuelto ${money(n.vuelto || 0)}` : ""}${n.obs ? " · " + esc(n.obs) : ""}</span>${anulada ? "" : `<button type="button" class="btn sm" data-sales-note="${esc(n.id)}">Ver nota</button>`}</div>
+    </article>`;
+  }).join("");
+  // lo vendido, sumado por producto
+  const prod = new Map();
+  validas.forEach(n => (n.items || []).forEach(i => { if (i.nombre === "Descuento") return; const k = i.nombre || "Producto", x = prod.get(k) || { k, cant: 0, imp: 0 }; x.cant += n2(i.cant); x.imp = round2(x.imp + n2(i.precio) * n2(i.cant)); prod.set(k, x); }));
+  const prods = [...prod.values()].sort((a, b) => b.cant - a.cant || b.imp - a.imp);
+  d.innerHTML = `<div class="vd-head"><div><h2>${esc(ventDlg.titulo)}</h2><p class="muted">${esc(ventDlg.sub)}</p></div><div class="vd-acc"><button type="button" class="btn sm" id="vdImprimir">Imprimir</button><button type="button" class="btn sm" data-vd-cerrar aria-label="Cerrar">✕</button></div></div>
+    <div class="vd-cuerpo">
+      ${chips(pagos, ventDlg.pago, "data-vd-pago", "Todos los pagos")}${chips(vends, ventDlg.vend, "data-vd-vend", "Todos los vendedores")}
+      <div class="vd-resumen"><div><span>Ventas</span><b>${qty(validas.length)}</b>${lista.length > validas.length ? `<small>+${lista.length - validas.length} anulada${lista.length - validas.length === 1 ? "" : "s"}</small>` : ""}</div><div><span>Unidades</span><b>${qty(und)}</b></div><div><span>Total vendido</span><b>${money(total)}</b></div>${ventDlg.pago ? `<div><span>Cobrado en ${esc(ventDlg.pago)}</span><b>${money(parte)}</b></div>` : ""}</div>
+      ${ventas || `<p class="sales-empty">No hay ventas con este filtro.</p>`}
+      ${prods.length ? `<h3 class="vd-dia">Lo vendido, por producto</h3><table class="vd-items vd-prods"><thead><tr><th>Producto</th><th class="num">Cantidad</th><th class="num">Importe</th></tr></thead><tbody>${prods.map(x => `<tr><td>${esc(x.k)}</td><td class="num">${qty(x.cant)}</td><td class="num">${money(x.imp)}</td></tr>`).join("")}</tbody></table>` : ""}
+    </div>`;
+}
+// imprime solo la ventana (en una ventana aparte, para no imprimir toda la app)
+function ventanaImprimir() {
+  const w = window.open("", "_blank", "width=800,height=900");
+  if (!w) return toast("El navegador bloqueó la ventana de impresión.");
+  const css = [...document.querySelectorAll('link[rel=stylesheet]')].map(l => `<link rel="stylesheet" href="${l.href}">`).join("");
+  const cuerpo = $("#ventasDlg").cloneNode(true); cuerpo.querySelectorAll("button, .vd-chips").forEach(x => x.remove());
+  w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(ventDlg.titulo)}</title>${css}<style>body{background:#fff;padding:16px}.ventas-dlg{display:block;position:static;border:0;width:auto;max-height:none}.vd-cuerpo{overflow:visible;max-height:none}</style></head><body><div class="ventas-dlg">${cuerpo.innerHTML}</div></body></html>`);
+  w.document.close(); w.onload = () => { w.focus(); w.print(); };
+}
+function ventanaDelDia(iso) {
+  const [y, m, dd] = iso.split("-").map(Number), d = new Date(y, m - 1, dd), fin = addDays(d, 1);
+  notasAsegurar(d);
+  const buscar = () => S.notes.filter(n => { const f = new Date(n.fecha); return f >= d && f < fin; }).filter(n => puede("estadisticas.ver") || salesEsMia(n));
+  const t = salesDiaNombre(d), corto = t.split(",")[0];
+  ventanaVentas(buscar(), "Ventas " + (["Hoy", "Ayer", "Anteayer"].includes(corto) ? "de " + corto.toLowerCase() : "del " + d.toLocaleDateString("es", { day: "numeric", month: "long" })), t.charAt(0).toUpperCase() + t.slice(1), {}, buscar);
+}
+function ventanaDelPeriodo(filtro = {}) {
+  const r = salesRange(), notes = salesInPeriod();
+  const sub = salesPeriod === "day" ? salesDiaNombre(salesDiaFecha()) : salesPeriod === "today" ? salesDiaNombre(dayStart(new Date())) : !r ? "Todo el historial" : r.start.toLocaleDateString("es", { day: "numeric", month: "short" }) + " al " + r.end.toLocaleDateString("es", { day: "numeric", month: "short" });
+  const titulo = filtro.pago ? "Ventas con " + filtro.pago : filtro.vend ? "Ventas de " + filtro.vend : "Ventas en orden";
+  ventanaVentas(notes, titulo, sub.charAt(0).toUpperCase() + sub.slice(1), filtro, salesInPeriod);
 }
 // barra para elegir el día en «Por día»: Ayer, Anteayer, flechas y calendario
 function salesDiaBarHtml() {
@@ -400,7 +511,7 @@ function salesDiaBarHtml() {
     <input type="date" id="salesDiaInput" value="${salesDia}" max="${isoDiaLocal(hoy)}" aria-label="Elegir el día">
     <button class="btn sm" data-sales-dia="1" aria-label="Día siguiente"${dif <= 0 ? " disabled" : ""}>›</button></div>
     <div class="seg"><button data-sales-dia-ir="1" aria-pressed="${dif === 1}">Ayer</button><button data-sales-dia-ir="2" aria-pressed="${dif === 2}">Anteayer</button></div>
-    <b class="sales-dia-nombre">${esc(salesDiaNombre(d))}</b></div>`;
+    <b class="sales-dia-nombre">${esc(salesDiaNombre(d))}</b><button class="btn primary sm" data-ver-todas="1">Ver ventas en orden</button></div>`;
 }
 let salesSoloHoyUsado = false;
 function renderVentas() {
@@ -420,7 +531,10 @@ function renderVentas() {
     : fecha(cmp.start) + " al " + fecha(cmp.end) + ", hasta la misma hora";
   const todo = salesPeriod === "all";
   const compara = `<div class="sales-compare"><span>Comparar con</span><div class="seg">${salesCompares.map(([k, l]) => `<button data-sales-compare="${k}" aria-pressed="${todo ? k === "none" : salesCompare === k}"${todo && k !== "none" ? " disabled" : ""}>${l}</button>`).join("")}</div><span class="muted">${todo ? "Elige un período para comparar." : esc(rango)}</span></div>`;
-  el.innerHTML = `<div class="toolbar"><div class="rv-head" style="margin-right:auto"><h1>${soloHoy ? "Mis ventas" : "Ventas"}</h1><p class="rv-sub">${soloHoy ? "Todo lo que vendiste tú, con cada producto" : salesPeriod === "day" ? "Lo vendido en un solo día" : "Cuánto vendiste y cómo vas"}</p></div><div class="seg">${(soloHoy ? misPeriods : salesPeriods).map(([key, label]) => `<button data-sales-period="${key}" aria-pressed="${salesPeriod === key}">${label}</button>`).join("")}</div></div>${!soloHoy && salesPeriod === "day" ? salesDiaBarHtml() : ""}${soloHoy ? "" : compara}${notasAviso()}${salesKpis(notes, prevNotes, cmp)}${soloHoy ? misVentasHtml(notes) : ""}${renderSalesChart(notes, prevNotes, cmp)}<div class="dash-grid sales-pair">${renderWeekdays(notes, prevNotes, cmp)}${renderPagos(notes, prevNotes, cmp)}</div>${soloHoy ? "" : renderVendedores(notes, prevNotes, cmp)}${renderTopProducts(notes, prevNotes, cmp)}${soloHoy ? "" : renderSalesTable(notes)}`;
+  el.innerHTML = `<div class="toolbar"><div class="rv-head" style="margin-right:auto"><h1>${soloHoy ? "Mis ventas" : "Ventas"}</h1><p class="rv-sub">${soloHoy ? "Todo lo que vendiste tú, con cada producto" : salesPeriod === "day" ? "Lo vendido en un solo día" : "Cuánto vendiste y cómo vas"}</p></div><div class="seg">${(soloHoy ? misPeriods : salesPeriods).map(([key, label]) => `<button data-sales-period="${key}" aria-pressed="${salesPeriod === key}">${label}</button>`).join("")}</div></div>${!soloHoy && salesPeriod === "day" ? salesDiaBarHtml() : ""}${soloHoy ? "" : compara}${notasAviso()}${salesKpis(notes, prevNotes, cmp)}${soloHoy ? misVentasHtml(notes) : salesUnDia() ? misVentasHtml(notes, true) : ""}${renderSalesChart(notes, prevNotes, cmp)}${!soloHoy && !salesUnDia() ? salesPorFechaHtml(notes) : ""}<div class="dash-grid sales-pair">${renderWeekdays(notes, prevNotes, cmp)}${renderPagos(notes, prevNotes, cmp)}</div>${soloHoy ? "" : renderVendedores(notes, prevNotes, cmp)}${renderTopProducts(notes, prevNotes, cmp)}${soloHoy || salesUnDia() ? "" : renderSalesTable(notes)}`;
+  // la ventana abierta se pone al día si llegaron ventas nuevas o de días que faltaban
+  const dlg = $("#ventasDlg");
+  if (dlg && dlg.open && ventDlg.recargar) { const nuevas = ventDlg.recargar(); if (nuevas.length !== ventDlg.notes.length || nuevas.some((n, i) => n.estado !== (ventDlg.notes.find(x => x.id === n.id) || {}).estado)) { const y = dlg.querySelector(".vd-cuerpo")?.scrollTop || 0; ventDlg.notes = ventOrden(nuevas); ventanaPintar(); dlg.querySelector(".vd-cuerpo").scrollTop = y; } }
   if (hadSearchFocus) { const input = $("#salesSearch"); input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
 }
 // detalle al pasar el mouse o tocar una barra: un solo cuadro flotante para toda la vista
@@ -444,16 +558,23 @@ function chartTipMove(e) {
 $("#v-ventas").addEventListener("pointermove", chartTipMove);
 $("#v-ventas").addEventListener("pointerdown", chartTipMove);
 $("#v-ventas").addEventListener("toggle", e => { const d = e.target; if (d.dataset && d.dataset.misVenta) misAbiertas.set(d.dataset.misVenta, d.open); }, true);
+$("#v-ventas").addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.dataset && (e.target.dataset.salesFecha || e.target.dataset.verTodas)) { e.preventDefault(); e.target.click(); } });
 $("#v-ventas").addEventListener("pointerleave", () => { chartTip.hidden = true; });
 addEventListener("scroll", () => { chartTip.hidden = true; }, { passive: true });
 $("#v-ventas").addEventListener("change", e => {
   if (e.target.id !== "salesDiaInput" || !/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) return;
-  salesDia = e.target.value > isoDiaLocal(new Date()) ? isoDiaLocal(new Date()) : e.target.value; salesLimit = 25; renderVentas();
+  salesDia = e.target.value > isoDiaLocal(new Date()) ? isoDiaLocal(new Date()) : e.target.value; salesLimit = 25; renderVentas(); ventanaDelDia(salesDia);
 });
 $("#v-ventas").addEventListener("input", e => { if (e.target.id === "salesSearch") { salesQ = e.target.value; salesLimit = 25; renderVentas(); } });
 $("#v-ventas").addEventListener("click", e => {
-  const t = e.target.closest("button, tr[data-sales-note]");
+  const t = e.target.closest("button, tr[data-sales-note], tr[data-sales-fecha], .sales-bar-col[data-sales-fecha], [data-ver-pago], [data-ver-vendedor], [data-ver-todas]");
   if (!t) return;
+  chartTip.hidden = true;
+  if (t.dataset.salesFecha) return ventanaDelDia(t.dataset.salesFecha);
+  if (t.dataset.verPago) return ventanaDelPeriodo({ pago: t.dataset.verPago });
+  if (t.dataset.verVendedor) return ventanaDelPeriodo({ vend: t.dataset.verVendedor });
+  if (t.dataset.verTodas) return ventanaDelPeriodo();
+  if (t.id === "misAbrirTodas") { misAbrirTodas = !misAbrirTodas; misAbiertas.clear(); return renderVentas(); }
   if (t.dataset.view) return go(t.dataset.view);
   if (t.dataset.salesPeriod && !puede("estadisticas.ver")) { misPeriod = t.dataset.salesPeriod; store.set("mostrador.misPeriod", misPeriod); salesLimit = 25; return renderVentas(); }
   if (t.dataset.salesPeriod) { salesPeriod = t.dataset.salesPeriod; store.set("mostrador.salesPeriod", salesPeriod); salesLimit = 25; return renderVentas(); }
@@ -462,7 +583,7 @@ $("#v-ventas").addEventListener("click", e => {
   if (t.dataset.salesMode) { salesTopMode = t.dataset.salesMode; return renderVentas(); }
   if (t.dataset.salesSort) { if (salesSort === t.dataset.salesSort) salesDir *= -1; else { salesSort = t.dataset.salesSort; salesDir = t.dataset.salesSort === "fecha" ? -1 : 1; } return renderVentas(); }
   if (t.dataset.salesDia) { const d = addDays(salesDiaFecha(), Number(t.dataset.salesDia)); if (d <= new Date()) salesDia = isoDiaLocal(d); salesLimit = 25; return renderVentas(); }
-  if (t.dataset.salesDiaIr) { salesDia = isoDiaLocal(addDays(dayStart(new Date()), -Number(t.dataset.salesDiaIr))); salesLimit = 25; return renderVentas(); }
+  if (t.dataset.salesDiaIr) { salesDia = isoDiaLocal(addDays(dayStart(new Date()), -Number(t.dataset.salesDiaIr))); salesLimit = 25; renderVentas(); return ventanaDelDia(salesDia); }
   if (t.id === "salesMore") { salesLimit += 25; return renderVentas(); }
   if (t.id === "salesExport") return exportSalesCsv(salesInPeriod(), t);
   if (t.dataset.salesNote) { S.selNote = t.dataset.salesNote; return go("notas"); }
@@ -526,7 +647,7 @@ function salesKpis(notes, prevNotes, cmp) {
     return `${deltaHtml(cur[key], prior[key])} · ${cmp.corto}: ${fmt[key](prior[key])}`;
   };
   const data = [["rs-a", "plata", "Total vendido", money(cur.total), "total"], ["rs-b", "recibo", "Ventas", qty(cur.count), "count"], ["rs-c", "promedio", "Ticket promedio", money(cur.average), "average"], ["rs-f", "caja", "Unidades vendidas", qty(cur.units), "units"]];
-  return `<div class="summary-stats">${data.map(x => `<div class="summary-stat rs-stat ${x[0]}"><span class="rs-stat-icon">${rsIcon(x[1])}</span><div class="rs-stat-body"><span class="summary-stat-label">${x[2]}</span><b class="summary-stat-value">${x[3]}</b><span class="summary-stat-context">${context(x[4])}</span></div></div>`).join("")}</div>`;
+  return `<div class="summary-stats">${data.map(x => `<div class="summary-stat rs-stat ver-fila ${x[0]}" data-ver-todas="1" role="button" tabindex="0" title="Ver estas ventas en orden"><span class="rs-stat-icon">${rsIcon(x[1])}</span><div class="rs-stat-body"><span class="summary-stat-label">${x[2]}</span><b class="summary-stat-value">${x[3]}</b><span class="summary-stat-context">${context(x[4])}</span></div></div>`).join("")}</div>`;
 }
 
 function renderTopProducts(notes, prevNotes, cmp) {
