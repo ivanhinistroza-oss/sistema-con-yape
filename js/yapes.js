@@ -159,6 +159,7 @@ function yapeCobrar(id) {
   }
   draft.pago = "Yape"; draft.recibido = ""; draft.yapeId = Number(id); saveDraft();
   if (S.view === "venta") renderVenta(); else go("venta");
+  if (draft.items.length) cobroAbrir();
   toast("Yape elegido. Agrega los productos y emite la venta.");
 }
 

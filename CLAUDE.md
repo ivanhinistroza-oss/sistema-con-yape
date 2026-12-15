@@ -97,3 +97,10 @@
 - `yapeAutoElegir()`: con pago «Yape» y un solo Yape reciente por el total, se elige solo (`draft.yapeAuto`, texto «Elegido solo…»); con 2 o más no elige.
 - El aviso de Yape nuevo («Cobrar con este Yape», `yapeCobrar`): si la venta en curso ya suma ese monto, cobra y emite de una vez.
 - Sigue haciendo falta haber entrado a Yapes con el PIN en ese equipo. Probado con `yapes-falsos` (yape_registrar con el token DEMO): un toque emite, marca el Yape como usado y descuenta stock. Publicado 2026-12-14 (caché sw `mostrador-yapefacil-20261214c`), sin lo de SUNAT; `venta.js` se armó desde la versión publicada + solo estos cambios, porque comparte líneas con lo de SUNAT.
+
+## Celular: ventana «Cobrar» (2026-12-15)
+- Iván: "en celular al hacer una nueva venta tengo que bajar muy abajo para concretarlo". Solo ≤620px (`saleEsCel()` en `js/venta.js`); la computadora queda igual.
+- La barra flotante dice siempre «Cobrar S/ X» (`data-cobro-abrir`) y sube `#d-cobro`: es el MISMO bloque de cobro de siempre (mismos ids: `#d-recibido`, `#d-emit`, `#d-yape`…), que en computadora es `display:contents`. Total arriba, medios de pago compactos, montos rápidos 2×2 y «Emitir» fijo abajo.
+- `cobroAbrir`/`cobroCerrar` solo cambian la clase `abierta`, SIN `renderVenta()`: redibujar mientras se emite reactivaría el botón y podría vender dos veces. El botón «atrás» la cierra (`history.pushState` + `popstate`); `go()` la cierra al cambiar de pantalla. `renderVenta` conserva el deslizamiento de `.cobro-cuerpo`. `--teclado`/`--alto-visible` (visualViewport) la dejan encima del teclado.
+- Celular: comprobante dentro de «Comprobante y cliente», observación plegada, «Vaciar» bajo el carrito y filas del carrito más bajas. Si faltan datos de boleta/factura, la ventana muestra el aviso con «Completar» (`data-cobro-datos`).
+- Probado en el navegador a 375px: efectivo exacto, dividido, Yape (queda usado), atrás, X, factura sin datos. Falta probar el teclado en un celular real. Rama `cobrar-celular`, sin commit y SIN publicar. Comparte `venta.js` y el css con lo de SUNAT sin publicar; al publicar, subir CACHE_NAME.

@@ -5,6 +5,7 @@ function go(view) {
   if (needed && !exigir(needed, "abrir " + view)) view = "inventario";
   if (!puede("inventario.ver") && view === "inventario") return;
   S.view = view;
+  if (view !== "venta") cobroCerrar(); // la ventana «Cobrar» del celular no queda abierta en otra pantalla
   configDraft = null; // lo no guardado en Configuración se descarta al cambiar de vista
   document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.view === view));
   $("#mobileTitle").textContent = mobileViewTitles[view] || "Sistema con Yape";
