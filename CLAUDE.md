@@ -105,3 +105,8 @@
 - Celular: comprobante dentro de «Comprobante y cliente», observación plegada, «Vaciar» bajo el carrito y filas del carrito más bajas. Si faltan datos de boleta/factura, la ventana muestra el aviso con «Completar» (`data-cobro-datos`).
 - Probado en el navegador a 375px: efectivo exacto, dividido, Yape (queda usado), atrás, X, factura sin datos. Falta probar el teclado en un celular real. Publicado 2026-12-15 (caché sw `mostrador-cobrar-20261215a`), sin lo de SUNAT, que sigue sin publicar en la carpeta.
 - Números superpuestos (2026-12-15): en el carrito del celular el precio c/u y el importe van uno debajo del otro (no en la misma línea), y en `.cobro-head` el total va debajo del título. Probado a 320, 360, 768 y 1280px con montos de hasta S/ 125.050,00. Publicado 2026-12-15 (caché sw `mostrador-cobrar-20261215b`), sin lo de SUNAT.
+
+## Descuento de vuelta en Nueva venta (2026-12-15)
+- Iván: "vuelve a agregar el descuento en las ventas" (se había quitado el 2026-12-14). Monto en soles: `draft.descuento`, `draftDescuento()`, `draftDescMal()`, campo en `saleDescuentoHtml()` al inicio del Cobro; en celular va plegado («Agregar descuento») dentro de la ventana «Cobrar».
+- Se guarda como línea negativa «Descuento» (`lineaDescuento`), igual que antes: Caja, Ventas, ticket y comprobantes ya la entienden. Debe ser menor que el total. Al cambiarlo se suelta el Yape elegido solo (era por el total anterior) y se borra el «Exacto» anterior.
+- Probado en el navegador (celular y computadora): efectivo, dividido y Yape por el total con descuento, stock y Caja. Publicado 2026-12-15 (caché sw `mostrador-descuento-20261215c`), sin lo de SUNAT.

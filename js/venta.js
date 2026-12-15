@@ -33,15 +33,23 @@ function pagoResumen(notes) {
   });
   return [...totals.values()].sort((a, b) => b.total - a.total);
 }
-const blankDraft = () => ({ cliente: "", doc: "", obs: "", pago: PAGO_INICIAL, recibido: "", comp: "nota", dirCliente: "", items: [] });
+const blankDraft = () => ({ cliente: "", doc: "", obs: "", pago: PAGO_INICIAL, recibido: "", descuento: "", comp: "nota", dirCliente: "", items: [] });
 let draft = blankDraft(); // el de cada tienda y cuenta lo carga cargarBorradoresCuenta (base.js)
 let pickQ = "", pickTimer = 0, saleCategory = "", salePickProductId = null, saleShowAll = false;
 const saveDraft = () => guardarBorrador("mostrador.draft", draft);
 const nextFolio = () => S.notes.reduce((m, n) => Math.max(m, n2(n.folio)), notasFolioMax) + 1;
 const draftSubtotal = () => draft.items.reduce((a, i) => a + n2(i.cant) * n2(i.precio), 0);
-// Nueva venta ya no tiene descuento (Iván, 2026-12-14). Una venta que viene de una cotización con descuento
-// lo trae como una línea negativa más; las ventas antiguas con descuento se siguen mostrando igual.
-const draftTotal = () => round2(draftSubtotal());
+// descuento de la venta en soles: al emitir se guarda como una línea negativa (igual que el de una cotización)
+const draftDescuento = () => { const d = montoTxt(draft.descuento); return Number.isFinite(d) && d > 0 ? round2(d) : 0; };
+const draftTotal = () => round2(draftSubtotal() - draftDescuento());
+const draftDescMal = () => draftDescuento() > 0 && draftTotal() <= 0; // el descuento no puede ser todo el monto
+const lineaDescuento = d => ({ nombre: "Descuento", unidad: "", cant: 1, precio: -d });
+// campo de descuento del bloque Cobro; en celular va plegado para no alargar la ventana «Cobrar»
+function saleDescuentoHtml(cel, focusId) {
+  const d = draftDescuento(), mal = draftDescMal(), subtotal = round2(draftSubtotal());
+  const campo = `<div class="sale-desc"><label class="f"><span>Descuento <small>(opcional)</small></span><span class="cash-input"><em aria-hidden="true">${esc(S.settings.moneda || "S/")}</em><input type="text" inputmode="decimal" id="d-descuento" value="${esc(draft.descuento || "")}" placeholder="0.00" autocomplete="off"></span></label>${d && !mal ? `<dl class="sale-desc-res"><dt>Subtotal</dt><dd>${money(subtotal)}</dd><dt>Descuento</dt><dd class="neg">− ${money(d)}</dd><dt class="tot">A cobrar</dt><dd class="tot">${money(draftTotal())}</dd></dl>` : ""}${mal ? `<p class="split-hint">El descuento debe ser menor que ${money(subtotal)}.</p>` : ""}</div>`;
+  return cel ? `<details class="sale-desc-plegado" ${focusId === "d-descuento" || draft.descuento ? "open" : ""}><summary>Agregar descuento</summary>${campo}</details>` : campo;
+}
 function saleColorHex(color) {
   const c = norm(color);
   const colors = [["negro","#252525"],["blanco","#fff"],["rojo","#d3483e"],["azul","#3978c5"],["marino","#243b68"],["celeste","#72b8dd"],["verde","#31845b"],["oliva","#788640"],["amarillo","#e4c13d"],["mostaza","#c99b27"],["naranja","#e47a36"],["rosado","#e889a5"],["rosa","#e889a5"],["fucsia","#c53982"],["morado","#8059a5"],["violeta","#8059a5"],["lila","#ae91d0"],["beige","#d7c4a0"],["crema","#f1e7cc"],["marron","#805837"],["cafe","#805837"],["camel","#b88758"],["gris","#92999b"]];
@@ -82,7 +90,7 @@ function saleFloatHtml(total, pagoInvalido, recibidoValido, compAviso) {
   if (!draft.items.length) { saleFloatPrevItems = 0; return ""; }
   const hayCant = draft.items.some(i => n2(i.cant) > 0);
   const listo = hayCant && !pagoInvalido;
-  const falta = !hayCant ? "Revisa las cantidades" : compAviso ? "Faltan datos del cliente" : recibidoValido ? "Falta efectivo" : "Falta el monto";
+  const falta = !hayCant ? "Revisa las cantidades" : draftDescMal() ? "Revisa el descuento" : compAviso ? "Faltan datos del cliente" : recibidoValido ? "Falta efectivo" : "Falta el monto";
   const ultimo = draft.items.find(i => i.nombre === saleUltimoNombre) || draft.items[draft.items.length - 1];
   const n = draft.items.length, unidades = draft.items.reduce((a, i) => a + n2(i.cant), 0);
   const nuevo = n > saleFloatPrevItems; saleFloatPrevItems = n;
@@ -149,7 +157,7 @@ function renderVenta() {
   const focusId = document.activeElement && document.activeElement.id;
   const caret = focusId && document.activeElement.selectionStart;
   const q = norm(pickQ);
-  const total = draftTotal();
+  const total = draftTotal(), descuento = draftDescuento(), descMal = draftDescMal();
   const esEfectivo = (draft.pago || PAGO_INICIAL) === PAGO_INICIAL;
   const dividido = draft.pago === PAGO_DIVIDIDO, div = draftDividido(total);
   // lo que se cobra en efectivo: todo, la parte del pago dividido, o nada
@@ -157,7 +165,7 @@ function renderVenta() {
   const recibido = montoTxt(draft.recibido);
   const recibidoValido = Number.isFinite(recibido);
   const vuelto = recibidoValido && cobroEf !== null ? round2(recibido - cobroEf) : null;
-  const pagoInvalido = (esEfectivo && (!recibidoValido || vuelto < 0)) || (dividido && (!div.ok || !recibidoValido || vuelto < 0));
+  const pagoInvalido = descMal || (esEfectivo && (!recibidoValido || vuelto < 0)) || (dividido && (!div.ok || !recibidoValido || vuelto < 0));
   const pagoTxt = dividido ? PAGO_DIVIDIDO_TXT : (draft.pago || PAGO_INICIAL);
   const comp = COMP_TIPOS[draft.comp] ? draft.comp : "nota", compAviso = compFalta(comp, draft.cliente, draft.doc, total);
   const opened = cajaAbierta(), cel = saleEsCel();
@@ -211,22 +219,22 @@ function renderVenta() {
         <div class="sale-cobro${cobroAbierto ? " abierta" : ""}" id="d-cobro"${cel ? ` role="dialog" aria-label="Cobrar la venta"` : ""}>
         ${cel ? `<button type="button" class="cobro-fondo" data-cobro-cerrar tabindex="-1" aria-label="Cerrar"></button>` : ""}
         <div class="cobro-hoja">
-        ${cel ? `<div class="cobro-head"><div><span>Total a cobrar</span><small>${(u => qty(u) + (u === 1 ? " unidad" : " unidades"))(draft.items.reduce((n, i) => n + itemUnits(i), 0))} · ${esc(pagoTxt)}</small></div><b>${money(total)}</b><button type="button" class="cobro-x" data-cobro-cerrar aria-label="Volver a la venta">×</button></div>` : ""}
+        ${cel ? `<div class="cobro-head"><div><span>Total a cobrar</span><small>${(u => qty(u) + (u === 1 ? " unidad" : " unidades"))(draft.items.reduce((n, i) => n + itemUnits(i), 0))}${descuento && !descMal ? " · desc. " + money(descuento) : ""} · ${esc(pagoTxt)}</small></div><b>${money(total)}</b><button type="button" class="cobro-x" data-cobro-cerrar aria-label="Volver a la venta">×</button></div>` : ""}
         <div class="cobro-cuerpo">
         ${cel && compAviso && draft.items.length ? `<div class="comp-aviso">${esc(compAviso)} <button type="button" class="btn ghost" data-cobro-datos>Completar</button></div>` : ""}
-        ${draft.items.length ? `<div class="sale-payment"><div class="sale-section-head compact"><span class="sale-section-icon sale-pay-icon">$</span><div><h2>Cobro</h2><p>Elige cómo paga el cliente.</p></div></div>${yapeSugerenciaHtml()}<div class="pay-field"><span id="d-pago-label">Medio de pago</span><div class="pay-opts sale-pay-opts" role="group" aria-labelledby="d-pago-label">${MEDIOS_PAGO.map(m => `<button type="button" class="pago-${norm(m)}" data-pago="${esc(m)}" aria-pressed="${(draft.pago || PAGO_INICIAL) === m}"><i aria-hidden="true">${PAGO_ICONO[m] || "•"}</i>${esc(m)}</button>`).join("")}<button type="button" class="pago-dividido" data-pago="${PAGO_DIVIDIDO}" aria-pressed="${dividido}"><i aria-hidden="true">➗</i>Dividido: efectivo + Yape</button></div></div>
+        ${draft.items.length ? `<div class="sale-payment"><div class="sale-section-head compact"><span class="sale-section-icon sale-pay-icon">$</span><div><h2>Cobro</h2><p>Elige cómo paga el cliente.</p></div></div>${saleDescuentoHtml(cel, focusId)}${yapeSugerenciaHtml()}<div class="pay-field"><span id="d-pago-label">Medio de pago</span><div class="pay-opts sale-pay-opts" role="group" aria-labelledby="d-pago-label">${MEDIOS_PAGO.map(m => `<button type="button" class="pago-${norm(m)}" data-pago="${esc(m)}" aria-pressed="${(draft.pago || PAGO_INICIAL) === m}"><i aria-hidden="true">${PAGO_ICONO[m] || "•"}</i>${esc(m)}</button>`).join("")}<button type="button" class="pago-dividido" data-pago="${PAGO_DIVIDIDO}" aria-pressed="${dividido}"><i aria-hidden="true">➗</i>Dividido: efectivo + Yape</button></div></div>
           ${dividido ? `<div class="split-pay"><label class="f split-ef"><span class="split-tit"><svg class="split-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/></svg>Paga en efectivo</span><span class="cash-input"><em aria-hidden="true">${esc(S.settings.moneda || "S/")}</em><input type="text" inputmode="decimal" id="d-parte-ef" value="${esc(draft.parteEf || "")}" placeholder="0.00" autocomplete="off"></span></label><div class="split-yape ${div.ok ? "ok" : ""}"><span class="split-tit"><svg class="split-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18h3"/></svg>Paga por Yape</span><b>${div.ok ? money(div.yape) : "—"}</b></div></div>${div.ok ? "" : `<p class="split-hint">${Number.isFinite(div.ef) ? "La parte en efectivo debe ser menor que el total (" + money(total) + ")." : "Escribe cuánto paga en efectivo; el resto va por Yape."}</p>`}` : ""}
           ${cobroEf !== null ? `<div class="cash-change"><label class="f cash-recibido"><span>¿Con cuánto paga el cliente?</span><span class="cash-input"><em aria-hidden="true">${esc(S.settings.moneda || "S/")}</em><input type="text" inputmode="decimal" id="d-recibido" value="${esc(draft.recibido)}" placeholder="0.00" autocomplete="off" aria-describedby="d-vuelto"></span></label><div class="cash-rapido" role="group" aria-label="Montos rápidos">${montosRapidos(cobroEf).map(v => `<button type="button" data-recibido="${v}" aria-pressed="${recibidoValido && recibido === v}">${v === round2(cobroEf) ? "Exacto" : money(v)}</button>`).join("")}</div><div class="cash-change-result ${vuelto === null ? "vacio" : vuelto < 0 ? "falta" : "ok"}" id="d-vuelto" aria-live="polite"><span>${vuelto !== null && vuelto < 0 ? "Falta" : "Vuelto"}</span><b>${vuelto === null ? "—" : money(Math.abs(vuelto))}</b></div></div>` : dividido ? "" : `<div class="sale-noncash-note">Se cobrará <b>${money(total)}</b> por ${esc(draft.pago)}.</div>`}
           ${yapeSelectorHtml()}
         </div>${cel ? `<details class="sale-obs-plegada" ${focusId === "d-obs" || draft.obs ? "open" : ""}><summary>Agregar observación</summary>` : ""}<label class="f sale-observations"><span>Observaciones</span><textarea id="d-obs" placeholder="Ej. Entrega a domicilio">${esc(draft.obs)}</textarea></label>${cel ? "</details>" : ""}` : `<div class="sale-empty"><span>＋</span><b>Agrega productos a la venta</b><small>Busca arriba o toca un producto del catálogo.</small></div>`}
-        <div class="sale-total-card"><span>Total a cobrar</span><b id="d-total">${money(total)}</b><small>${draft.items.reduce((n,i)=>n+itemUnits(i),0)} unidades · ${esc(pagoTxt)}</small></div>
+        <div class="sale-total-card"><span>Total a cobrar</span><b id="d-total">${money(total)}</b><small>${draft.items.reduce((n,i)=>n+itemUnits(i),0)} unidades${descuento && !descMal ? " · descuento " + money(descuento) : ""} · ${esc(pagoTxt)}</small></div>
         </div>
         <div class="actions sale-actions">
           ${cel ? "" : vaciarBtn}
-          <div class="r"><button class="btn primary sale-emit" id="d-emit" ${draft.items.some(i => n2(i.cant) > 0) && !pagoInvalido && !compAviso ? "" : "disabled"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>${comp === "nota" ? "Emitir venta" : "Emitir " + COMP_TIPOS[comp].corto.toLowerCase()}</span>${total ? `<b>${money(total)}</b>` : ""}</button>${draft.items.length && !pagoInvalido && compAviso ? `<small class="sale-emit-falta">${esc(compAviso)}</small>` : ""}${draft.items.length && pagoInvalido ? `<small class="sale-emit-falta">${dividido && !div.ok ? "Escribe cuánto paga en efectivo para emitir." : recibidoValido ? "Falta efectivo: revisa el monto recibido." : cel ? "Toca «Exacto» o el monto con que paga." : "Escribe con cuánto paga el cliente para emitir."}</small>` : ""}</div>
+          <div class="r"><button class="btn primary sale-emit" id="d-emit" ${draft.items.some(i => n2(i.cant) > 0) && !pagoInvalido && !compAviso ? "" : "disabled"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>${comp === "nota" ? "Emitir venta" : "Emitir " + COMP_TIPOS[comp].corto.toLowerCase()}</span>${total ? `<b>${money(total)}</b>` : ""}</button>${draft.items.length && !pagoInvalido && compAviso ? `<small class="sale-emit-falta">${esc(compAviso)}</small>` : ""}${draft.items.length && pagoInvalido ? `<small class="sale-emit-falta">${descMal ? "El descuento es muy grande: revísalo para emitir." : dividido && !div.ok ? "Escribe cuánto paga en efectivo para emitir." : recibidoValido ? "Falta efectivo: revisa el monto recibido." : cel ? "Toca «Exacto» o el monto con que paga." : "Escribe con cuánto paga el cliente para emitir."}</small>` : ""}</div>
         </div>
         </div></div>
-        <details class="sale-preview"><summary>Vista previa de la nota</summary>${ticketHtml({ folio: nextFolio(), fecha: new Date().toISOString(), cliente: draft.cliente, doc: draft.doc, ...(comp !== "nota" ? { comprobante: { tipo: COMP_TIPOS[comp].codigo, serie: compSerie(comp), numero: corrSiguiente(compSerie(comp)) }, dirCliente: comp === "factura" ? draft.dirCliente : "" } : {}), obs: draft.obs, pago: pagoTxt, ...(dividido && div.ok ? { pagos: [{ medio: "Efectivo", monto: div.ef }, { medio: "Yape", monto: div.yape }] } : {}), recibido: cobroEf !== null && recibidoValido ? recibido : null, vuelto: cobroEf !== null && recibidoValido && vuelto >= 0 ? vuelto : null, items: draft.items.filter(i => n2(i.cant) > 0), total }, true)}</details>
+        <details class="sale-preview"><summary>Vista previa de la nota</summary>${ticketHtml({ folio: nextFolio(), fecha: new Date().toISOString(), cliente: draft.cliente, doc: draft.doc, ...(comp !== "nota" ? { comprobante: { tipo: COMP_TIPOS[comp].codigo, serie: compSerie(comp), numero: corrSiguiente(compSerie(comp)) }, dirCliente: comp === "factura" ? draft.dirCliente : "" } : {}), obs: draft.obs, pago: pagoTxt, ...(dividido && div.ok ? { pagos: [{ medio: "Efectivo", monto: div.ef }, { medio: "Yape", monto: div.yape }] } : {}), recibido: cobroEf !== null && recibidoValido ? recibido : null, vuelto: cobroEf !== null && recibidoValido && vuelto >= 0 ? vuelto : null, items: [...draft.items.filter(i => n2(i.cant) > 0), ...(descuento && !descMal ? [lineaDescuento(descuento)] : [])], total }, true)}</details>
       </section>
     </div>
     ${saleFloatHtml(total, pagoInvalido || !!compAviso, recibidoValido, compAviso)}`;
@@ -301,6 +309,7 @@ $("#v-venta").addEventListener("click", async e => {
   if (t.hasAttribute("data-float-emit")) {
     const emit = $("#d-emit");
     if (emit && !emit.disabled) return emitNote(emit);
+    if (draftDescMal() && $("#d-descuento")) return saleIrA("#d-descuento");
     if (draft.items.some(i => n2(i.cant) > 0)) { if (compFalta(draft.comp, draft.cliente, draft.doc, draftTotal()) && $(".comp-aviso")) return saleIrA(compEmisorListo() ? (docTipo(draft.doc) === "RUC" || (draft.comp !== "factura" && docTipo(draft.doc)) ? "#d-cliente" : "#d-doc") : ".comp-aviso"); if (draft.pago === PAGO_DIVIDIDO && !draftDividido(draftTotal()).ok && $("#d-parte-ef")) return saleIrA("#d-parte-ef"); if ($("#d-recibido")) return saleIrA("#d-recibido"); }
     return saleIrA("#v-venta .sale-cart-lines");
   }
@@ -321,6 +330,13 @@ $("#v-venta").addEventListener("input", e => {
   if (t.id === "d-doc") { draft.doc = t.value; saveDraft(); return renderVenta(); }
   if (t.id === "d-dir") { draft.dirCliente = t.value; saveDraft(); return renderVenta(); }
   if (t.id === "d-obs") { draft.obs = t.value; saveDraft(); return renderVenta(); }
+  if (t.id === "d-descuento") {
+    const v = t.value.replace(",", ".").replace(/[^0-9.]/g, ""); if (v !== t.value) t.value = v;
+    if (montoTxt(draft.recibido) === draftTotal()) draft.recibido = ""; // era el monto exacto del total anterior
+    draft.descuento = v;
+    if (draft.yapeAuto) { draft.yapeId = null; draft.yapeAuto = false; } // el Yape que se eligió solo era por el total anterior
+    saveDraft(); return renderVenta();
+  }
   if (t.id === "d-recibido") { draft.recibido = t.value; saveDraft(); return renderVenta(); }
   if (t.id === "d-parte-ef") { draft.parteEf = t.value; saveDraft(); return renderVenta(); }
   if (t.dataset.cant) { const v = t.value.replace(",", ".").replace(/[^0-9.]/g, ""); if (v !== t.value) t.value = v; draft.items[+t.dataset.cant].cant = v === "" ? "" : n2(v); saveDraft(); return renderVenta(); }
@@ -351,6 +367,11 @@ async function emitNote(btn) {
     return linea;
   });
   if (!items.length) return;
+  const desc = draftDescuento();
+  if (desc) {
+    if (desc >= round2(items.reduce((a, i) => a + i.cant * i.precio, 0))) return toast("El descuento debe ser menor que el total de la venta.");
+    items.push(lineaDescuento(desc));
+  }
   const totalCobro = round2(items.reduce((a, i) => a + i.cant * i.precio, 0));
   const esEfectivo = (draft.pago || PAGO_INICIAL) === PAGO_INICIAL;
   const dividido = draft.pago === PAGO_DIVIDIDO, div = draftDividido(totalCobro);

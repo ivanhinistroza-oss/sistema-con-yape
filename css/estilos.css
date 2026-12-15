@@ -528,7 +528,7 @@ dialog form{display:flex;flex-direction:column;gap:14px;padding:20px}
 .sale-desc-res dt{margin:0;font-size:14px;color:var(--muted)}
 .sale-desc-res dd{margin:0;padding-left:12px;text-align:right;white-space:nowrap;font:600 15px var(--f-mono);color:var(--fg)}
 .sale-desc-res dd.neg{color:var(--bad)}
-.sale-desc-res .tot{padding-top:6px;border-top:1px dashed var(--line);font-weight:800;color:var(--fg)}
+.sale-desc-res .tot{align-self:stretch;padding-top:6px;border-top:1px dashed var(--line);font-weight:800;color:var(--fg)}
 .sale-desc-res dd.tot{font-size:18px}
 #v-venta .sale-desc .cash-input em{left:12px;font-size:17px}
 #v-venta #d-descuento{width:100%;height:50px;padding:0 12px 0 44px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);font:700 20px var(--f-mono)}
@@ -1778,7 +1778,10 @@ dialog.ventas-dlg[open]{display:flex;flex-direction:column}
   .sale-customer>summary{font-size:14.5px;white-space:nowrap}
   .sale-customer>summary small{min-width:0;overflow:hidden;text-overflow:ellipsis}
   #v-venta .cobro-cuerpo .cash-change-result b{font-size:24px}
-  .sale-obs-plegada>summary{padding:6px 2px;color:var(--muted);font-size:14px;font-weight:600;cursor:pointer}
+  .cobro-cuerpo .sale-desc{max-width:none;margin:4px 0 10px}
+  .cobro-cuerpo .sale-desc .f>span:first-child{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .cobro-cuerpo .sale-desc-res{grid-template-columns:1fr auto}
+  .sale-desc-plegado>summary,.sale-obs-plegada>summary{padding:6px 2px;color:var(--muted);font-size:14px;font-weight:600;cursor:pointer}
   #v-venta .cobro-hoja .sale-actions{position:static;flex:none;margin:0;padding:10px 14px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
   body:has(#v-venta:not([hidden]) .sale-cobro.abierta){overflow:hidden}
   body:has(#v-venta:not([hidden]) .sale-cobro.abierta) .toast{z-index:45;bottom:calc(110px + var(--teclado,0px) + env(safe-area-inset-bottom,0px))}
