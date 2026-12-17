@@ -341,6 +341,7 @@ function renderConfig() {
           ${check("mostrarRedes", "Mostrar redes sociales en el ticket")}
           ${check("montoEnLetras", "Mostrar monto en letras")}
         </div>
+        ${ticketeraCardHtml()}
         ${factCard(s)}
         ${webConfigCard()}
         ${!db || fbMode ? `

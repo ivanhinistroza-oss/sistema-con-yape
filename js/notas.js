@@ -56,6 +56,7 @@ function renderNotas() {
         ${sel ? ticketHtml(sel) + `<div class="ticket-actions">
             <button class="btn primary" id="n-print" ${puede("nota.imprimir") ? "" : "hidden"}>Imprimir ticket</button>
             <button class="btn" id="n-copy" ${puede("nota.imprimir") ? "" : "hidden"}>Copiar texto</button>
+            ${puede("nota.imprimir") && tktAlgunaVia() ? `<button class="btn" data-tkt-abrir title="Conectar o cambiar la ticketera de este equipo">Ticketera</button>` : ""}
             <button class="btn" id="n-dl" ${puede("nota.imprimir") ? "" : "hidden"}>Descargar .txt</button>
             ${sel.comprobante && puede("nota.imprimir") ? `<button class="btn" id="n-xml">Descargar XML (${esc(COMP_TIPOS[compTipoDe(sel.comprobante)].corto.toLowerCase())})</button>` : ""}
             ${sel.estado !== "anulada" && puede("nota.anular") ? `<button class="btn" id="n-guia">Guía de remisión</button>` : ""}
@@ -81,6 +82,7 @@ $("#v-notas").addEventListener("click", async e => {
     return;
   }
   if (t.id === "n-print" && sel) {
+    if (ticketeraActiva()) return ticketeraNota(sel, t, () => canPrintLocally() ? printLocal(sel, t) : saveFile(folioTxt(sel.folio) + "-ticket.html", printHtml(sel)));
     if (canPrintLocally()) printLocal(sel, t);
     else await saveFile(folioTxt(sel.folio) + "-ticket.html", printHtml(sel));
     return;

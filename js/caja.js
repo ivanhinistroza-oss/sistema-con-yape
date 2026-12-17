@@ -214,6 +214,7 @@ $("#v-caja").addEventListener("click", async e => {
   const t = e.target.closest("button"); if (!t) return;
   if (t.dataset.cajaPrint) {
     const c = S.cajas.find(x => x.id === t.dataset.cajaPrint); if (!c) return;
+    if (ticketeraActiva()) return ticketeraHtml(cajaTicketHtml(c), t, () => canPrintLocally() ? printFrame(printHtml(null, false, cajaTicketHtml(c)), (S.settings.papel === "58" ? 58 : 80) + "mm", t) : saveFile("cierre-caja-" + isoDay(new Date(c.cerradaEn)) + ".html", printHtml(null, true, cajaTicketHtml(c))));
     if (canPrintLocally()) printFrame(printHtml(null, false, cajaTicketHtml(c)), (S.settings.papel === "58" ? 58 : 80) + "mm", t);
     else await saveFile("cierre-caja-" + isoDay(new Date(c.cerradaEn)) + ".html", printHtml(null, true, cajaTicketHtml(c)));
     return;

@@ -83,8 +83,8 @@ function compTotalesHtml(n, s) {
   const c = compCalculo(n, s), fila = (t, v) => `<div class="tr"><span>${t}</span><span>${money(v)}</span></div>`;
   return (c.gravada ? fila("Op. gravada", c.gravada) + fila("IGV " + xd(c.tasa * 100, 2) + "%", c.igv) : "") + (c.exonerada ? fila("Op. exonerada", c.exonerada) : "") + (c.inafecta ? fila("Op. inafecta", c.inafecta) : "");
 }
-function ticketText(n) {
-  const W = 36, pad = (l, r) => { l = String(l); r = String(r); const sp = W - l.length - r.length; return sp >= 1 ? l + " ".repeat(sp) + r : l + "\n" + " ".repeat(Math.max(0, W - r.length)) + r; };
+function ticketText(n, W = 36) {
+  const pad = (l, r) => { l = String(l); r = String(r); const sp = W - l.length - r.length; return sp >= 1 ? l + " ".repeat(sp) + r : l + "\n" + " ".repeat(Math.max(0, W - r.length)) + r; };
   const ctr = s => { s = String(s); const p = Math.max(0, Math.floor((W - s.length) / 2)); return " ".repeat(p) + s; };
   const hr = "-".repeat(W);
   const s = S.settings || {};
