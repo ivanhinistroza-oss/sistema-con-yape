@@ -232,8 +232,9 @@ function aplicarPermisosUI() {
   $("#userMenu").hidden = false;
   const user = usuarioActual();
   const role = user?.rol === "admin" ? "Administrador" : "Vendedor";
-  $("#userMenu").innerHTML = '<b>' + esc(user?.nombre || "") + '</b><span class="chip">' + role +
-    '</span><button class="btn" id="logout">Cerrar sesión</button>';
+  $("#userMenu").innerHTML = '<span class="user-avatar" aria-hidden="true">' + esc((user?.nombre || "?").trim().charAt(0).toUpperCase()) + '</span>' +
+    '<span class="user-datos"><b>' + esc(user?.nombre || "") + '</b><span class="chip">' + role + '</span></span>' +
+    '<button class="btn user-salir" id="logout" title="Cerrar sesión" aria-label="Cerrar sesión"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>';
   $("#logout").onclick = cerrarSesion;
 }
 // Borradores (venta en curso, cotización, ingreso de mercadería) separados por tienda y por cuenta:

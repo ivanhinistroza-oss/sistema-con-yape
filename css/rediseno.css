@@ -1,0 +1,348 @@
+/* ================= Rediseño (2026-12-17) =================
+   Va después de estilos.css y solo cambia el aspecto: letra Inter, morado #7C3AED, menú oscuro,
+   Nueva venta en dos columnas con el cobro a la derecha, y la pantalla Inicio.
+   Para volver al aspecto anterior basta quitar este archivo de mostrador.html. */
+
+:root{
+  --bg:#F5F3FA; --surface:#ffffff; --surface-2:#F3F0F9; --line:#ECE7F5;
+  --fg:#1E1530; --muted:#6B6280; --accent:#7C3AED; --accent-2:#6D28D9; --accent-fg:#ffffff; --accent-soft:#EDE7FB;
+  --ok:#16A34A; --ok-ink:#166534; --ok-soft:#DCFCE7;
+  --naranja:#EA580C; --naranja-ink:#9A3412; --naranja-soft:#FFEDD5;
+  --fucsia:#A21CAF; --azul:#2563EB; --cian:#0891B2;
+  --menta:#16A34A; --menta-soft:#DCFCE7; --yape:#7C3AED; --yape-soft:#EDE7FB;
+  --menu:#24163A; --menu-fg:#E4DCF2;
+  --f-display:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-body:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --r:12px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --accent:#A78BFA; --accent-2:#8B5CF6; --accent-fg:#1a0f2e; --accent-soft:#2b2140; --line:#352b45;
+  --ok:#22C55E; --ok-ink:#86EFAC; --ok-soft:#123321; --naranja:#FB923C; --naranja-ink:#FDBA74; --naranja-soft:#3a2312;
+  --fucsia:#E879F9; --azul:#60A5FA; --menta:#22C55E; --menta-soft:#123321; --yape:#A78BFA; --yape-soft:#2b2140; --menu:#1a1029}}
+:root[data-theme="dark"]{
+  --accent:#A78BFA; --accent-2:#8B5CF6; --accent-fg:#1a0f2e; --accent-soft:#2b2140; --line:#352b45;
+  --ok:#22C55E; --ok-ink:#86EFAC; --ok-soft:#123321; --naranja:#FB923C; --naranja-ink:#FDBA74; --naranja-soft:#3a2312;
+  --fucsia:#E879F9; --azul:#60A5FA; --menta:#22C55E; --menta-soft:#123321; --yape:#A78BFA; --yape-soft:#2b2140; --menu:#1a1029}
+
+/* ---------- estilos generales ---------- */
+body{font-family:var(--f-body);font-feature-settings:"tnum" 1,"cv11" 1;-webkit-font-smoothing:antialiased}
+h1{font:800 26px/1.2 var(--f-display);letter-spacing:-.025em}
+h2{font-family:var(--f-display);font-weight:700;letter-spacing:-.015em}
+.panel{border-radius:16px;border:1px solid var(--line);padding:20px;box-shadow:none}
+.ing .panel,.rc .panel{box-shadow:none}
+.btn{min-height:44px;border-radius:12px;font-weight:600}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);box-shadow:none}
+.btn.primary:hover:not(:disabled){background:var(--accent-2);border-color:var(--accent-2)}
+:focus-visible{outline-color:var(--accent)}
+.toast{font-family:var(--f-body)}
+
+/* ---------- menú lateral ---------- */
+header.top .mobile-drawer{background:var(--menu)!important}
+@media (min-width:900px){
+  header.top{width:232px;background:var(--menu)!important}
+  header.top .wrap{padding:18px 12px;gap:16px}
+  main.wrap{width:calc(100% - 232px);margin-left:232px;padding-left:max(20px,calc((100vw - 232px - 1360px) / 2));padding-right:max(20px,calc((100vw - 232px - 1360px) / 2))}
+}
+@media (max-width:899px){.mobile-menu-button{color:var(--accent)}}
+.mobile-menu-button svg,.drawer-close svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+/* logo: cuadrado morado con la «S» */
+.mobile-drawer .brand{grid-template-columns:40px minmax(0,1fr);column-gap:11px;color:#fff}
+.mobile-drawer .brand::before{content:"S";display:grid;place-items:center;width:40px;height:40px;border-radius:11px;background:#7C3AED;box-shadow:none;color:#fff;font:800 21px/1 var(--f-display)}
+.mobile-drawer .brand>span{font:700 15.5px/1.2 var(--f-display);letter-spacing:-.01em;color:#fff}
+.mobile-drawer .brand small{font:500 12.5px/1.3 var(--f-body);color:var(--menu-fg);opacity:.7}
+.mobile-drawer .drawer-head{border-bottom-color:rgb(255 255 255 / .08)}
+/* opciones */
+.mobile-drawer nav.tabs{gap:2px}
+.mobile-drawer nav.tabs button{min-height:42px;padding:9px 12px;gap:12px;border-radius:10px;font:500 14px/1.25 var(--f-body);color:var(--menu-fg);opacity:1;box-shadow:none}
+.mobile-drawer nav.tabs button svg{color:var(--menu-fg);opacity:.75;stroke-width:1.8}
+.mobile-drawer nav.tabs button:hover{background:rgb(255 255 255 / .06);color:#fff}
+.mobile-drawer nav.tabs button:hover svg{color:#fff;opacity:1}
+.mobile-drawer nav.tabs button[aria-selected="true"]{background:#7C3AED;color:#fff;font-weight:600;box-shadow:none}
+.mobile-drawer nav.tabs button[aria-selected="true"] svg{color:#fff;opacity:1}
+.mobile-drawer nav.tabs button[aria-selected="true"]::after{display:none}
+.mobile-drawer nav.tabs button:focus-visible{outline:2px solid #C4B5FD;outline-offset:1px}
+.mobile-drawer nav.tabs button[data-view="venta"]{margin-top:0}
+.mobile-drawer nav.tabs button[data-view="venta"]::before{display:none}
+.mobile-drawer nav.tabs button.tab-sub::before{border-color:rgb(255 255 255 / .16)}
+.mobile-drawer nav.tabs button.tab-sub[aria-selected="true"]::before{border-color:#A78BFA}
+.mobile-drawer nav.tabs .tab-toggle{color:var(--menu-fg)}
+/* la flechita de «Ingreso de mercadería» va en la fila de Inventario (ya no es la primera) */
+nav.tabs > button.tab-toggle.tab-toggle{position:relative;top:auto;right:auto;align-self:flex-end;margin:-44px 4px 0 0}
+@media (max-width:899px){nav.tabs > button.tab-toggle.tab-toggle{margin-top:-48px}}
+.mobile-drawer .yape-badge{background:#22C55E;color:#052e16;box-shadow:none}
+/* usuario al pie: inicial, nombre, rol y salir */
+.mobile-drawer .user-menu{display:grid;grid-template-columns:36px minmax(0,1fr) 44px;align-items:center;gap:8px;padding:8px;border:1px solid rgb(255 255 255 / .08);border-radius:14px;background:rgb(255 255 255 / .04)}
+.user-avatar{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#7C3AED;color:#fff;font:700 15px/1 var(--f-body)}
+.user-datos{display:grid;gap:1px;min-width:0}
+.mobile-drawer .user-menu .user-datos b{color:#fff;font-weight:600;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mobile-drawer .user-menu .user-datos .chip{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0;border:0;background:none;color:var(--menu-fg);opacity:.7;font-size:11.5px;letter-spacing:-.01em;border-radius:0}
+.mobile-drawer .user-menu .btn.user-salir{grid-column:auto;width:44px;min-height:44px;height:44px;padding:0;justify-content:center;border-radius:10px;border:0;background:rgb(255 255 255 / .06);color:var(--menu-fg)}
+.mobile-drawer .user-menu .btn.user-salir:hover{background:rgb(255 255 255 / .14);color:#fff}
+.user-salir svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mobile-drawer .install-app{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:12px;color:var(--menu-fg);border-color:rgb(255 255 255 / .14)}
+.mobile-drawer .install-app svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mobile-drawer .install-app[hidden]{display:none}
+
+/* ================= Nueva venta ================= */
+#v-venta{--cobrar:#16A34A;--cobrar-2:#15803D}
+/* encabezado sencillo, sin tarjeta */
+#v-venta .sale-heading{padding:0;margin:0 0 18px;border:0;border-radius:0;background:none;box-shadow:none;align-items:flex-end}
+#v-venta .sale-heading .sale-eyebrow,#v-venta .sale-heading p{display:none}
+#v-venta .sale-heading h1{margin:0;font:800 26px/1.2 var(--f-display);letter-spacing:-.025em}
+#v-venta .sale-heading-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#v-venta .sale-folio{padding:6px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font:600 12.5px var(--f-body);color:var(--muted)}
+#v-venta .sale-cash-status{padding:6px 10px;border-radius:999px;font-size:12.5px}
+#v-venta .sale-heading-meta small{display:none}
+/* íconos de línea en lugar de símbolos */
+#v-venta .sale-section-icon{display:none}
+#v-venta .sale-pay-opts button i svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
+
+/* medios de pago: blanco con borde; el elegido, morado relleno */
+#v-venta .sale-pay-opts button{--c:var(--accent);border:1px solid var(--line);background:var(--surface);color:var(--fg);box-shadow:none;font-weight:600}
+#v-venta .sale-pay-opts button:hover{border-color:var(--accent);background:var(--accent-soft)}
+#v-venta .sale-pay-opts button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);box-shadow:none}
+#v-venta .sale-pay-opts button i{color:var(--muted)}
+#v-venta .sale-pay-opts button[aria-pressed="true"] i{color:inherit}
+
+/* efectivo: caja gris clara, campo blanco; «Vuelto» en verde y «Falta» en naranja */
+#v-venta .cash-change{border:0;background:var(--surface-2)}
+#v-venta .cash-input input{border:1px solid var(--line);background:var(--surface)}
+#v-venta .cash-input input:focus{border-color:var(--accent);outline:0;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+#v-venta .cash-change-result.ok{background:var(--ok-soft);border:0}
+#v-venta .cash-change-result.ok span,#v-venta .cash-change-result.ok b{color:var(--ok-ink)}
+#v-venta .cash-change-result.falta{background:var(--naranja-soft);border:0}
+#v-venta .cash-change-result.falta span,#v-venta .cash-change-result.falta b{color:var(--naranja-ink)}
+#v-venta .split-yape{border:0;background:var(--yape-soft)}
+#v-venta .split-yape b,#v-venta .split-yape .split-ic{color:var(--accent)}
+
+/* botón Emitir: verde; gris si falta algo */
+#v-venta .sale-emit{background:var(--cobrar);box-shadow:none}
+#v-venta .sale-emit:hover:not(:disabled){background:var(--cobrar-2)}
+#v-venta .sale-emit:disabled{background:#E7E3EE;color:#8A8299}
+#v-venta .sale-emit-falta{color:var(--naranja-ink)}
+
+/* tarjetas de producto: stock en naranja si queda poco */
+#v-venta .sale-product-card.poco small{color:var(--naranja);font-weight:600}
+
+/* ---- computadora y tableta (desde 621px): el diseño nuevo completo ---- */
+@media (min-width:621px){
+  /* izquierda: buscador, categorías y productos, sin tarjeta alrededor */
+  #v-venta .sale-catalog{padding:0;border:0;background:none;gap:14px}
+  #v-venta .sale-catalog>.sale-section-head{display:none}
+  #v-venta .sale-catalog .picker{display:contents}
+  #v-venta .sale-search-row{order:1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin:0}
+  #v-venta .sale-category-chips{order:2;flex-wrap:wrap;overflow:visible;gap:8px;padding:0}
+  #v-venta .sale-products-grid,#v-venta .sale-catalog-empty{order:3}
+  #v-venta .sale-variant-picker{order:4}
+  #v-venta .sale-more-products{order:5;justify-self:start;align-self:flex-start}
+  #v-venta .sale-search>span:first-child{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  #v-venta .sale-search{position:relative;margin:0}
+  #v-venta .sale-search input{height:52px;min-height:52px;padding:0 16px 0 46px;border:1px solid var(--line);border-radius:14px;background:var(--surface);font:500 16px var(--f-body);box-shadow:none}
+  #v-venta .sale-search input:focus{border-color:var(--accent);outline:0;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+  #v-venta .sale-search-ico{left:16px;top:50%;bottom:auto;transform:translateY(-50%);width:20px;height:20px;color:var(--muted)}
+  #v-venta #d-scan{height:52px;min-height:52px;padding:0 16px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
+  #v-venta .sale-category-chips button{min-height:40px;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--muted);font:600 13.5px var(--f-body)}
+  #v-venta .sale-category-chips button:hover{border-color:var(--accent);color:var(--fg)}
+  #v-venta .sale-category-chips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+  #v-venta .sale-products-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;max-height:none;overflow:visible;padding:0}
+  #v-venta .sale-product-card{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:10px;min-height:128px;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:none;transform:none}
+  #v-venta .sale-product-card:hover,#v-venta .sale-product-card:focus-visible{border-color:var(--accent);box-shadow:0 4px 14px rgb(124 58 237 / .10);transform:none}
+  #v-venta .sale-product-card .sale-product-placeholder{display:none}
+  #v-venta .sale-product-card .thumb{width:100%;height:96px;border-radius:10px}
+  #v-venta .sale-product-copy{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
+  #v-venta .sale-product-copy b{order:1;padding-right:30px;font:600 14px/1.3 var(--f-body);color:var(--fg);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+  #v-venta .sale-product-copy strong{order:2;margin-top:auto;font:800 20px/1.1 var(--f-body);color:var(--fg);white-space:nowrap}
+  #v-venta .sale-product-copy small{order:3;font-size:12.5px;color:var(--muted)}
+  #v-venta .sale-product-add{position:absolute;top:12px;right:12px;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--accent-soft);color:var(--accent);font:700 18px/1 var(--f-body)}
+
+  /* derecha: panel de cobro */
+  #v-venta .sale-checkout{padding:20px;gap:14px;border-radius:16px}
+  #v-venta .sale-checkout .sale-cobro,#v-venta .sale-checkout .cobro-hoja,#v-venta .sale-checkout .cobro-cuerpo{display:contents}
+  #v-venta .sale-checkout>.sale-section-head{order:0}
+  #v-venta .sale-checkout .sale-section-head h2{margin:0;font:700 18px/1.2 var(--f-display)}
+  #v-venta .sale-checkout .sale-section-head p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+  #v-venta .sale-checkout>.comp-field{order:1}
+  #v-venta .sale-checkout>.sale-customer{order:2}
+  #v-venta .sale-checkout>.comp-aviso{order:3}
+  #v-venta .sale-checkout>.sale-cart-lines{order:4}
+  #v-venta .sale-total-card{order:5}
+  #v-venta .sale-payment,#v-venta .sale-empty{order:6}
+  #v-venta .sale-observations{order:7}
+  #v-venta .sale-actions{order:8}
+  #v-venta .sale-preview{order:9}
+
+  /* venta actual: nombre y precio c/u a la izquierda, cantidad y subtotal a la derecha */
+  #v-venta .sale-cart-lines{max-height:none;overflow:visible;padding:0}
+  #v-venta .sale-cart-lines .line-head{display:none}
+  #v-venta .sale-cart-lines .line:not(.line-head){grid-template-columns:minmax(0,1fr) 112px minmax(76px,auto) 28px;grid-template-rows:auto auto;column-gap:10px;row-gap:2px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+  #v-venta .sale-cart-lines .line:first-of-type{border-top:0;padding-top:4px}
+  #v-venta .sale-cart-lines .line:not(.line-head) .nm{grid-column:1;grid-row:1;min-width:0;font:600 14px/1.3 var(--f-body);overflow-wrap:anywhere}
+  #v-venta .sale-cart-lines .line:not(.line-head) .nm small{display:none}
+  #v-venta .sale-cart-lines .line:not(.line-head) .nm small.warnline{display:block;color:var(--naranja-ink);font-size:12px}
+  #v-venta .sale-cart-lines .line .line-precio{grid-column:1;grid-row:2;margin:0;font:500 12.5px var(--f-body);color:var(--muted);text-align:left}
+  #v-venta .sale-cart-lines .line .line-precio::before{content:none}
+  #v-venta .sale-cart-lines .line .qty-step{grid-column:2;grid-row:1 / 3;height:40px;grid-template-columns:36px minmax(0,1fr) 36px;border:1px solid var(--line);border-radius:10px}
+  #v-venta .sale-cart-lines .qty-step button{background:var(--surface-2);color:var(--accent);font:700 18px/1 var(--f-body)}
+  #v-venta .sale-cart-lines .qty-step input{font:700 16px var(--f-body)}
+  #v-venta .sale-cart-lines .line:not(.line-head) .sub{grid-column:3;grid-row:1 / 3;text-align:right;font:700 15px var(--f-body);color:var(--fg);white-space:nowrap}
+  #v-venta .sale-cart-lines .line .x{grid-column:4;grid-row:1 / 3;width:28px;height:28px;border-radius:8px;font-size:18px;color:var(--muted)}
+  #v-venta .sale-cart-lines .line .x:hover{background:var(--surface-2);color:var(--bad)}
+
+  /* total a cobrar */
+  #v-venta .sale-total-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px;padding:14px 0;border-radius:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:none;color:var(--fg)}
+  #v-venta .sale-total-card>span{font:600 14px var(--f-body);opacity:1;color:var(--fg)}
+  #v-venta .sale-total-card>b{grid-row:1 / 3;grid-column:2;font:800 30px/1.1 var(--f-body);letter-spacing:-.02em;color:var(--fg)}
+  #v-venta .sale-total-card>small{font-size:12.5px;opacity:1;color:var(--muted)}
+
+  /* método de pago: 2 columnas */
+  #v-venta .sale-payment{display:grid;gap:14px;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+  #v-venta .sale-pay-opts .pago-dividido{grid-column:auto}
+  #v-venta .sale-desc{margin:0;max-width:none}
+  #v-venta .sale-payment>.sale-section-head{display:none}
+  #v-venta .pay-field>span{display:block;margin-bottom:8px;font:600 14px var(--f-body);color:var(--fg)}
+  #v-venta .sale-pay-opts{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+  #v-venta .sale-pay-opts button{justify-content:flex-start;min-height:48px;padding:8px 12px;border-radius:12px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* caja gris: etiqueta arriba, campo grande, montos rápidos y franja */
+  #v-venta .cash-change,#v-venta .split-pay{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0;padding:16px;border:0;border-radius:14px;background:var(--surface-2)}
+  #v-venta .cash-recibido,#v-venta .split-ef{display:grid;gap:8px;margin:0}
+  #v-venta .cash-recibido>span:first-child,#v-venta .split-tit{display:flex;align-items:center;gap:8px;font:600 14px var(--f-body);color:var(--fg)}
+  #v-venta .cash-input{display:block;position:relative;margin:0;width:100%}
+  #v-venta .cash-input em{left:16px;font:700 20px var(--f-body);color:var(--muted)}
+  #v-venta #d-recibido,#v-venta #d-parte-ef{width:100%;height:60px;padding:0 16px 0 52px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font:700 26px var(--f-body);color:var(--fg)}
+  #v-venta #d-recibido:focus,#v-venta #d-parte-ef:focus{border-color:var(--accent);outline:0;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+  #v-venta .cash-rapido{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:8px;grid-column:auto}
+  #v-venta .cash-rapido button{min-height:44px;padding:0 8px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font:600 14px var(--f-body);color:var(--fg);white-space:nowrap}
+  #v-venta .cash-rapido button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-2)}
+  #v-venta .cash-change-result,#v-venta .split-yape{grid-row:auto;grid-column:auto;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;min-height:52px;padding:10px 16px;border-radius:12px}
+  #v-venta .cash-change-result.vacio{background:var(--surface);border:1px dashed var(--line)}
+  #v-venta .cash-change-result span,#v-venta .split-yape span{font:600 14px var(--f-body)}
+  #v-venta .cash-change-result b,#v-venta .split-yape b{font:800 22px var(--f-body)}
+  #v-venta .split-ic{width:18px;height:18px}
+  #v-venta .split-hint{margin:-6px 0 0;font-size:13px;color:var(--muted)}
+
+  /* observaciones */
+  #v-venta .sale-observations textarea{min-height:64px;border-radius:12px}
+
+  /* barra fija abajo: Vaciar + Emitir */
+  #v-venta .sale-actions{position:sticky;bottom:0;z-index:4;display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;margin:0 -20px -20px;padding:12px 20px 16px;background:var(--surface);border-top:1px solid var(--line)}
+  #v-venta .sale-actions #d-clear{min-height:52px;padding:0 16px;border-radius:12px}
+  #v-venta .sale-actions .r{display:grid;gap:6px;margin:0;min-width:0}
+  #v-venta .sale-emit{width:100%;min-height:52px;padding:8px 14px;gap:8px;border-radius:12px;font:700 16px var(--f-body);white-space:nowrap}
+  #v-venta .sale-emit span{overflow:hidden;text-overflow:ellipsis}
+  #v-venta .sale-emit b{margin:0;padding:0;background:none!important;font:700 16px var(--f-body)}
+  #v-venta .sale-emit b::before{content:"· ";font-weight:400;opacity:.8}
+  #v-venta .sale-emit-falta{font-size:12.5px}
+  #v-venta .sale-preview{margin-top:4px}
+}
+
+/* dos columnas: productos a la izquierda y cobro a la derecha (380–420px) */
+@media (min-width:1040px){
+  /* el panel de cobro empieza a la altura del título y se queda fijo: así la barra «Emitir» siempre se ve entera */
+  #v-venta{display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,420px);grid-template-rows:auto auto 1fr;column-gap:24px;align-items:start}
+  #v-venta .sale{display:contents}
+  #v-venta .sale-heading{grid-column:1;grid-row:1}
+  #v-venta .venta-caja{grid-column:1;grid-row:2}
+  #v-venta .sale-catalog{grid-column:1;grid-row:3}
+  #v-venta .sale-checkout{grid-column:2;grid-row:1 / 4;position:sticky;top:16px;max-height:calc(100dvh - 40px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  #v-venta .sale-float{display:none}
+  /* con un aviso arriba de la pantalla, el panel es un poco más bajo para que la barra no se corte */
+  main.wrap:has(> #banner:not([hidden])) #v-venta .sale-checkout{max-height:calc(100dvh - 110px)}
+}
+/* entre tableta y 1039px: el cobro va debajo de los productos, sin aplastarse */
+@media (min-width:621px) and (max-width:1039px){
+  #v-venta .sale{grid-template-columns:minmax(0,1fr)}
+}
+
+/* celular: la ventana «Cobrar» queda como estaba; solo los colores nuevos */
+@media (max-width:620px){
+  #v-venta .sale-heading h1{font-size:22px}
+  #v-venta .sale-product-card .sale-product-placeholder{background:var(--accent-soft);color:var(--accent)}
+}
+
+/* ================= Inicio ================= */
+#v-inicio{display:grid;gap:20px;padding-bottom:20px}
+#v-inicio[hidden]{display:none}
+.ini-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.ini-head h1{margin:0}
+.ini-head p{margin:4px 0 0;color:var(--muted);font-size:14px}
+.ini-nueva{gap:8px;padding:0 20px}
+.ini-nueva svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.ini-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.ini-kpi{display:grid;gap:8px;align-content:start;min-width:0;padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--fg);text-align:left;font:inherit;cursor:pointer;transition:border-color .15s}
+.ini-kpi:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.ini-kpi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ini-kpi-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;font:600 14px var(--f-body);color:var(--muted)}
+.ini-kpi>b{font:800 28px/1.15 var(--f-body);letter-spacing:-.02em;overflow-wrap:anywhere}
+.ini-kpi>small{font-size:13px;color:var(--muted);line-height:1.4}
+.ini-ico{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;font-style:normal}
+.ini-ico svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ini-ico-morado{background:#EDE7FB;color:#7C3AED}
+.ini-ico-verde{background:#DCFCE7;color:#16A34A}
+.ini-ico-fucsia{background:#FAE8FF;color:#A21CAF}
+.ini-ico-azul{background:#DBEAFE;color:#2563EB}
+.ini-delta{font-style:normal;font-weight:700;color:var(--muted)}
+.ini-delta.up{color:var(--ok)}
+.ini-delta.down{color:var(--bad)}
+.ini-delta.new{color:var(--accent)}
+.ini-poco{font-style:normal;font-weight:600;color:var(--naranja)}
+.ini-graficos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:16px}
+.ini-card{min-width:0;padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.ini-card h2{margin:0 0 16px;font:700 16px/1.3 var(--f-display)}
+.ini-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.ini-card-head h2{margin:0}
+.ini-link{min-height:44px;padding:0 6px;border:0;background:none;color:var(--accent);font:600 14px var(--f-body);cursor:pointer}
+.ini-link:hover{text-decoration:underline}
+.ini-vacio{margin:0;color:var(--muted);font-size:14px}
+/* barras de la semana */
+.ini-semana{display:flex;gap:10px;height:220px}
+.ini-dia{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0}
+.ini-dia-area{flex:1 1 0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;width:100%;min-height:0}
+.ini-dia-monto{font:600 11.5px var(--f-body);color:var(--muted);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ini-dia-barra{flex:none;width:100%;max-width:44px;border-radius:8px 8px 4px 4px;background:#DDD3FB}
+.ini-dia.hoy .ini-dia-barra{background:#7C3AED}
+.ini-dia.hoy .ini-dia-monto{color:var(--fg);font-weight:700}
+.ini-dia-nombre{font:500 12.5px var(--f-body);color:var(--muted);text-transform:capitalize}
+.ini-dia.hoy .ini-dia-nombre{color:var(--fg);font-weight:700}
+/* cómo pagan */
+.ini-pagos{display:grid;gap:14px}
+.ini-pago-fila{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;align-items:baseline;gap:10px;font-size:14px}
+.ini-pago-fila span{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ini-pago-fila b{font-weight:700}
+.ini-pago-fila small{text-align:right;color:var(--muted);font-size:13px}
+.ini-pago-pista{height:10px;margin-top:6px;border-radius:999px;background:var(--surface-2);overflow:hidden}
+.ini-pago-barra{display:block;height:100%;border-radius:999px}
+.ini-bg-efectivo{background:#16A34A}
+.ini-bg-yape{background:#A21CAF}
+.ini-bg-tarjeta{background:#2563EB}
+.ini-bg-transferencia{background:#EA580C}
+.ini-bg-plin{background:#0891B2}
+.ini-bg-otro{background:#9CA3AF}
+/* últimas ventas */
+.ini-tabla-caja{overflow-x:auto}
+.ini-tabla{width:100%;border-collapse:collapse;font-size:14px}
+.ini-tabla th{padding:10px 12px;border-bottom:1px solid var(--line);color:var(--muted);font-weight:600;font-size:12.5px;text-align:left;white-space:nowrap}
+.ini-tabla td{padding:12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.ini-tabla tr:last-child td{border-bottom:0}
+.ini-tabla .num{text-align:right;font-weight:700}
+.ini-tabla td.ini-cliente{max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.ini-tabla tr.anulada td{color:var(--muted);text-decoration:line-through}
+.ini-tabla tr.anulada td:nth-child(4){text-decoration:none}
+.ini-tag{display:inline-block;padding:3px 10px;border-radius:999px;font:600 12px/1.5 var(--f-body)}
+.ini-tag-efectivo{background:#DCFCE7;color:#166534}
+.ini-tag-yape{background:#FAE8FF;color:#86198F}
+.ini-tag-tarjeta{background:#DBEAFE;color:#1E40AF}
+.ini-tag-transferencia{background:#FFEDD5;color:#9A3412}
+.ini-tag-plin{background:#CFFAFE;color:#155E75}
+.ini-tag-dividido{background:#EDE7FB;color:#5B21B6}
+.ini-tag-otro,.ini-tag-anulada{background:var(--surface-2);color:var(--muted)}
+@media (max-width:620px){
+  .ini-head .ini-nueva{width:100%;justify-content:center}
+  .ini-kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .ini-kpi{padding:16px}
+  .ini-kpi>b{font-size:22px}
+  .ini-semana{height:180px;gap:6px}
+  .ini-dia-monto{font-size:10px}
+  .ini-tabla th:nth-child(2),.ini-tabla td:nth-child(2){display:none}
+}

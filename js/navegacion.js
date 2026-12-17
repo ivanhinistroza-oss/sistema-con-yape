@@ -1,4 +1,4 @@
-const VIEWS = ["inventario", "ingreso", "venta", "yapes", "pedidos", "notas", "caja", "cotizaciones", "ventas", "reportes", "resumen", "usuarios", "config"];
+const VIEWS = ["inicio", "inventario", "ingreso", "venta", "yapes", "pedidos", "notas", "caja", "cotizaciones", "ventas", "reportes", "resumen", "usuarios", "config"];
 function go(view) {
   const needed = view === "ventas" ? (puede("estadisticas.ver") ? "estadisticas.ver" : "ventas.hoy") : view === "resumen" || view === "reportes" ? "estadisticas.ver"
     : view === "usuarios" ? "usuarios.gestionar" : view === "config" ? "ajustes.editar" : view === "cotizaciones" ? "cotizacion.ver" : view === "caja" ? "caja.usar" : view === "pedidos" ? "pedido.ver" : view === "ingreso" ? "stock.ajustar" : null;
@@ -18,7 +18,8 @@ function go(view) {
 function renderAll() {
   cargarBorradoresCuenta();
   $("#bizName").textContent = S.settings.negocio;
-  if (S.view === "inventario") renderInventario();
+  if (S.view === "inicio") renderInicio();
+  else if (S.view === "inventario") renderInventario();
   else if (S.view === "venta") renderVenta();
   else if (S.view === "ingreso") renderIngreso();
   else if (S.view === "yapes") renderYapes();

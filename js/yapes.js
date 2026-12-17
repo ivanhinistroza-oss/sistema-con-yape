@@ -94,6 +94,7 @@ async function yapeConsultar() {
 function yapeRedibujar() {
   yapeBadge();
   if (S.view === "yapes") renderYapes();
+  else if (S.view === "inicio") renderInicio();
   // en Nueva venta solo se redibuja el bloque del Yape, para no mover lo que se está escribiendo
   else if (S.view === "venta") { const box = $("#d-yape"); if (box) box.outerHTML = yapeSelectorHtml(); const sug = $("#d-yape-sug"); if (sug) sug.outerHTML = yapeSugerenciaHtml(); }
 }

@@ -63,8 +63,9 @@ function salePickerHtml(products, quickLabel) {
     const prices = variants.map(v=>n2(v.precio ?? p.precio));
     const price = prices.length ? Math.min(...prices) : n2(p.precio);
     const action = variants.length ? `data-sale-product="${esc(p.id)}"` : `data-addline="${esc(p.id)}"`;
-    const sub = variants.length ? `${variants.length} colores o tallas · stock ${qty(totalStock(p))}` : `${esc(p.categoria || p.unidad || "Producto")} · stock ${qty(p.stock)}`;
-    return `<button type="button" class="sale-product-card" ${action}>${fotos ? thumbHtml(p,"md") : `<span class="sale-product-placeholder">${esc((p.nombre||"?").trim().charAt(0))}</span>`}<span class="sale-product-copy"><b>${esc(p.nombre)}</b><small>${sub}</small><strong>${variants.length ? "Desde " : ""}${money(price)}</strong></span><span class="sale-product-add">${variants.length ? "›" : "+"}</span></button>`;
+    const sub = variants.length ? `${variants.length} colores o tallas · stock ${qty(totalStock(p))}` : `Stock ${qty(p.stock)} ${esc(p.unidad || "und")}`;
+    const poco = variants.length ? variants.some(v => n2(v.stock) <= n2(v.minimo ?? p.minimo)) : n2(p.stock) <= n2(p.minimo);
+    return `<button type="button" class="sale-product-card${poco ? " poco" : ""}" ${action}>${fotos ? thumbHtml(p,"md") : `<span class="sale-product-placeholder">${esc((p.nombre||"?").trim().charAt(0))}</span>`}<span class="sale-product-copy"><b>${esc(p.nombre)}</b><small>${sub}</small><strong>${variants.length ? "Desde " : ""}${money(price)}</strong></span><span class="sale-product-add">${variants.length ? "›" : "+"}</span></button>`;
   }).join("")}</div>`;
 }
 function saleVariantPickerHtml(p) {
@@ -76,7 +77,15 @@ function saleVariantPickerHtml(p) {
   }).join("")}</div></div>`;
 }
 
-const PAGO_ICONO = { Efectivo: "💵", Yape: "📱", Plin: "📲", Tarjeta: "💳", Transferencia: "🏦" };
+const icoLinea = d => '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>';
+const PAGO_ICONO = {
+  Efectivo: icoLinea('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>'),
+  Yape: icoLinea('<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>'),
+  Plin: icoLinea('<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M9.5 9a3.5 3.5 0 0 1 5 0M10.8 11.4a1.7 1.7 0 0 1 2.4 0"/>'),
+  Tarjeta: icoLinea('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>'),
+  Transferencia: icoLinea('<path d="M4 8h15l-4-4M20 16H5l4 4"/>'),
+};
+const PAGO_ICONO_DIVIDIDO = icoLinea('<rect x="2" y="7" width="12" height="10" rx="2"/><circle cx="8" cy="12" r="2"/><rect x="16" y="4" width="6" height="16" rx="1.5"/>');
 // montos rápidos en efectivo: exacto y los billetes que alcanzan para pagar
 function montosRapidos(total) {
   if (!(total > 0)) return [];
@@ -171,6 +180,7 @@ function renderVenta() {
   const opened = cajaAbierta(), cel = saleEsCel();
   if (cobroAbierto && !draft.items.length) cobroCerrar();
   const cobroScroll = $("#d-cobro .cobro-cuerpo")?.scrollTop || 0;
+  const panelScroll = $("#v-venta .sale-checkout")?.scrollTop || 0;
   const vaciarBtn = `<button class="btn ghost" id="d-clear" ${draft.items.length || draft.cliente ? "" : "disabled"}>Vaciar</button>`;
   const variantProduct = salePickProductId && S.products.find(p => p.id === salePickProductId);
   const categories = [...new Set(S.products.map(p => String(p.categoria || "").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"));
@@ -184,14 +194,14 @@ function renderVenta() {
         <div class="sale-section-head"><span class="sale-section-icon">▦</span><div><h2>Productos</h2><p>Busca por nombre o código, o elige una categoría.</p></div></div>
         <div class="sale-category-chips"><button type="button" data-sale-category="" aria-pressed="${!saleCategory}">Todos</button>${categories.map(c=>`<button type="button" data-sale-category="${esc(c)}" aria-pressed="${saleCategory===c}">${esc(c)}</button>`).join("")}</div>
         <div class="picker">
-          <div class="scan-row sale-search-row"><label class="f sale-search"><span>Buscar producto</span><svg class="sale-search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="d-pick" value="${esc(pickQ)}" placeholder="${S.products.length ? "Escribe el nombre, código o categoría" : "Primero agrega productos en Inventario"}" autocomplete="off"></label><button type="button" class="btn" id="d-scan"><svg class="bc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5h3M20 8V5h-3M4 16v3h3M20 16v3h-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>Escanear</button></div>
+          <div class="scan-row sale-search-row"><label class="f sale-search"><span>Buscar producto</span><svg class="sale-search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="d-pick" value="${esc(pickQ)}" placeholder="${S.products.length ? "Buscar producto o escanear código de barras…" : "Primero agrega productos en Inventario"}" autocomplete="off"></label><button type="button" class="btn" id="d-scan"><svg class="bc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5h3M20 8V5h-3M4 16v3h3M20 16v3h-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>Escanear</button></div>
           ${salePickerHtml(products, `Crear «${esc(pickQ)}»`)}
           ${!q && !saleShowAll && categoryProducts.length > products.length ? `<button type="button" class="btn ghost sale-more-products" data-sale-more>Ver todos los productos (${categoryProducts.length})</button>` : ""}
           ${variantProduct ? saleVariantPickerHtml(variantProduct) : ""}
         </div>
       </section>
       <section class="panel sale-checkout">
-        <div class="sale-section-head"><span class="sale-section-icon sale-cart-icon">▤</span><div><h2>Tu venta</h2><p>${draft.items.length ? `${draft.items.length} ${draft.items.length === 1 ? "producto" : "productos"} en esta nota` : "Agrega productos para comenzar"}</p></div></div>
+        <div class="sale-section-head"><span class="sale-section-icon sale-cart-icon">▤</span><div><h2>Venta actual</h2><p>${draft.items.length ? `${draft.items.length} ${draft.items.length === 1 ? "producto" : "productos"} en esta nota` : "Agrega productos para comenzar"}</p></div></div>
         ${cel ? "" : compSelectorHtml(comp)}
         <details class="sale-customer" ${["d-cliente", "d-doc", "d-dir"].includes(focusId) || draft.cliente || draft.doc || comp !== "nota" ? "open" : ""}><summary>${cel ? `${comp === "nota" ? "Comprobante y cliente" : esc(COMP_TIPOS[comp].corto)}` : "Datos del cliente"} <small>${esc(draft.cliente || "Público en general")}</small></summary>${cel ? compSelectorHtml(comp) : ""}<div class="grid2">
           <label class="f"><span>${comp === "factura" ? "Razón social del cliente" : "Cliente"}</span><input type="text" id="d-cliente" value="${esc(draft.cliente)}" placeholder="${comp === "factura" ? "Empresa S.A.C." : "Público en general"}" autocomplete="off"></label>
@@ -222,8 +232,8 @@ function renderVenta() {
         ${cel ? `<div class="cobro-head"><div><span>Total a cobrar</span><small>${(u => qty(u) + (u === 1 ? " unidad" : " unidades"))(draft.items.reduce((n, i) => n + itemUnits(i), 0))}${descuento && !descMal ? " · desc. " + money(descuento) : ""} · ${esc(pagoTxt)}</small></div><b>${money(total)}</b><button type="button" class="cobro-x" data-cobro-cerrar aria-label="Volver a la venta">×</button></div>` : ""}
         <div class="cobro-cuerpo">
         ${cel && compAviso && draft.items.length ? `<div class="comp-aviso">${esc(compAviso)} <button type="button" class="btn ghost" data-cobro-datos>Completar</button></div>` : ""}
-        ${draft.items.length ? `<div class="sale-payment"><div class="sale-section-head compact"><span class="sale-section-icon sale-pay-icon">$</span><div><h2>Cobro</h2><p>Elige cómo paga el cliente.</p></div></div>${saleDescuentoHtml(cel, focusId)}${yapeSugerenciaHtml()}<div class="pay-field"><span id="d-pago-label">Medio de pago</span><div class="pay-opts sale-pay-opts" role="group" aria-labelledby="d-pago-label">${MEDIOS_PAGO.map(m => `<button type="button" class="pago-${norm(m)}" data-pago="${esc(m)}" aria-pressed="${(draft.pago || PAGO_INICIAL) === m}"><i aria-hidden="true">${PAGO_ICONO[m] || "•"}</i>${esc(m)}</button>`).join("")}<button type="button" class="pago-dividido" data-pago="${PAGO_DIVIDIDO}" aria-pressed="${dividido}"><i aria-hidden="true">➗</i>Dividido: efectivo + Yape</button></div></div>
-          ${dividido ? `<div class="split-pay"><label class="f split-ef"><span class="split-tit"><svg class="split-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/></svg>Paga en efectivo</span><span class="cash-input"><em aria-hidden="true">${esc(S.settings.moneda || "S/")}</em><input type="text" inputmode="decimal" id="d-parte-ef" value="${esc(draft.parteEf || "")}" placeholder="0.00" autocomplete="off"></span></label><div class="split-yape ${div.ok ? "ok" : ""}"><span class="split-tit"><svg class="split-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18h3"/></svg>Paga por Yape</span><b>${div.ok ? money(div.yape) : "—"}</b></div></div>${div.ok ? "" : `<p class="split-hint">${Number.isFinite(div.ef) ? "La parte en efectivo debe ser menor que el total (" + money(total) + ")." : "Escribe cuánto paga en efectivo; el resto va por Yape."}</p>`}` : ""}
+        ${draft.items.length ? `<div class="sale-payment"><div class="sale-section-head compact"><span class="sale-section-icon sale-pay-icon">$</span><div><h2>Cobro</h2><p>Elige cómo paga el cliente.</p></div></div>${saleDescuentoHtml(cel, focusId)}${yapeSugerenciaHtml()}<div class="pay-field"><span id="d-pago-label">Método de pago</span><div class="pay-opts sale-pay-opts" role="group" aria-labelledby="d-pago-label">${MEDIOS_PAGO.map(m => `<button type="button" class="pago-${norm(m)}" data-pago="${esc(m)}" aria-pressed="${(draft.pago || PAGO_INICIAL) === m}"><i aria-hidden="true">${PAGO_ICONO[m] || "•"}</i>${esc(m)}</button>`).join("")}<button type="button" class="pago-dividido" data-pago="${PAGO_DIVIDIDO}" aria-pressed="${dividido}"><i aria-hidden="true">${PAGO_ICONO_DIVIDIDO}</i>Efectivo + Yape</button></div></div>
+          ${dividido ? `<div class="split-pay"><label class="f split-ef"><span class="split-tit"><svg class="split-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/></svg>¿Cuánto paga en efectivo?</span><span class="cash-input"><em aria-hidden="true">${esc(S.settings.moneda || "S/")}</em><input type="text" inputmode="decimal" id="d-parte-ef" value="${esc(draft.parteEf || "")}" placeholder="0.00" autocomplete="off"></span></label><div class="split-yape ${div.ok ? "ok" : ""}"><span class="split-tit"><svg class="split-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18h3"/></svg>Resto por Yape</span><b>${div.ok ? money(div.yape) : "—"}</b></div></div>${div.ok ? "" : `<p class="split-hint">${Number.isFinite(div.ef) ? "La parte en efectivo debe ser menor que el total (" + money(total) + ")." : "Escribe cuánto paga en efectivo; el resto va por Yape."}</p>`}` : ""}
           ${cobroEf !== null ? `<div class="cash-change"><label class="f cash-recibido"><span>¿Con cuánto paga el cliente?</span><span class="cash-input"><em aria-hidden="true">${esc(S.settings.moneda || "S/")}</em><input type="text" inputmode="decimal" id="d-recibido" value="${esc(draft.recibido)}" placeholder="0.00" autocomplete="off" aria-describedby="d-vuelto"></span></label><div class="cash-rapido" role="group" aria-label="Montos rápidos">${montosRapidos(cobroEf).map(v => `<button type="button" data-recibido="${v}" aria-pressed="${recibidoValido && recibido === v}">${v === round2(cobroEf) ? "Exacto" : money(v)}</button>`).join("")}</div><div class="cash-change-result ${vuelto === null ? "vacio" : vuelto < 0 ? "falta" : "ok"}" id="d-vuelto" aria-live="polite"><span>${vuelto !== null && vuelto < 0 ? "Falta" : "Vuelto"}</span><b>${vuelto === null ? "—" : money(Math.abs(vuelto))}</b></div></div>` : dividido ? "" : `<div class="sale-noncash-note">Se cobrará <b>${money(total)}</b> por ${esc(draft.pago)}.</div>`}
           ${yapeSelectorHtml()}
         </div>${cel ? `<details class="sale-obs-plegada" ${focusId === "d-obs" || draft.obs ? "open" : ""}><summary>Agregar observación</summary>` : ""}<label class="f sale-observations"><span>Observaciones</span><textarea id="d-obs" placeholder="Ej. Entrega a domicilio">${esc(draft.obs)}</textarea></label>${cel ? "</details>" : ""}` : `<div class="sale-empty"><span>＋</span><b>Agrega productos a la venta</b><small>Busca arriba o toca un producto del catálogo.</small></div>`}
@@ -240,6 +250,7 @@ function renderVenta() {
     ${saleFloatHtml(total, pagoInvalido || !!compAviso, recibidoValido, compAviso)}`;
   saleFloatObservar();
   if (cobroScroll) { const c = $("#d-cobro .cobro-cuerpo"); if (c) c.scrollTop = cobroScroll; }
+  if (panelScroll) { const pn = $("#v-venta .sale-checkout"); if (pn) pn.scrollTop = panelScroll; }
   if (focusId && document.getElementById(focusId)) { const i = document.getElementById(focusId); i.focus(); try { i.setSelectionRange(caret, caret); } catch {} }
 }
 // buscador de productos de Nueva venta y de Cotizaciones
