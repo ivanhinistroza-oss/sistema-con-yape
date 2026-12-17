@@ -400,6 +400,8 @@ async function emitNote(btn) {
     ...(comp !== "nota" ? { comprobante: { tipo: COMP_TIPOS[comp].codigo, serie: compSerie(comp), numero: corrSiguiente(compSerie(comp)) }, ...(comp === "factura" && String(draft.dirCliente || "").trim() ? { dirCliente: draft.dirCliente.trim() } : {}) } : {}),
     items, total: totalCobro, ...(cobroEf !== null ? { recibido: round2(recibido), vuelto: round2(recibido - cobroEf) } : {}), estado: "emitida",
   };
+  // la caja que este equipo ve abierta; el servidor la revisa y, si otro equipo ya la cerró, la corrige o la marca
+  { const cj = cajaAbierta(); if (cj) note.cajaId = cj.id; }
   // sin ventana de confirmación: se emite al tocar el botón, que se bloquea para no vender dos veces
   btn.disabled = true;
   // Yape elegido: se aparta antes de vender, así dos trabajadores no usan el mismo pago

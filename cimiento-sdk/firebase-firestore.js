@@ -502,3 +502,17 @@ export async function rpc(nombre, args) {
     return r;
   } catch (e) { if (e.code !== "unavailable") throw e; return enCola(); }
 }
+
+/**
+ * Escrituras de esta cuenta que todavía no llegan al servidor (ventas o anulaciones hechas sin
+ * internet), de una tienda. El cierre de caja espera a que sean 0: así cuenta todas las ventas
+ * de este equipo. Las «apartadas» (el servidor las rechazó) no se cuentan: ya no se enviarán.
+ */
+export async function escriturasPendientes(negocio) {
+  const uid = sesionActual()?.uid;
+  const lista = await fuera.almacen.pendientes();
+  return lista.filter(e => e.uid === uid && e.estado !== "apartada"
+    && (e.args ? e.args.negocio === negocio : (e.ops || []).some(o => o.n === negocio))).length;
+}
+/** Envía ya lo que quedó en cola (si hay internet). */
+export const enviarPendientes = () => fuera.enviarCola();

@@ -2,6 +2,33 @@
 // Una sola caja abierta por negocio. Compara el efectivo esperado (monto inicial + ventas en efectivo
 // desde la apertura) con el contado. Yape, Plin, tarjeta y transferencia se informan, pero no entran al efectivo.
 let cajaForm = { inicial: "", contado: "", obs: "", obsApertura: "" }, cajasBlocked = false;
+// Con Cimiento, abrir y cerrar pasan por el servidor (cimiento/002_caja_unica.sql): una sola caja abierta,
+// el cierre se calcula allí con las ventas de todos los equipos y se guarda una sola vez.
+// cajaProteccion: null = aún no se sabe, false = el servidor todavía no tiene esas funciones (se usa el camino anterior).
+let cajaProteccion = null, cajaCierreOp = null;
+const cajaServidor = () => usaTransacciones() && cajaProteccion !== false;
+async function cajaRpc(nombre, args) {
+  try {
+    const r = await fb.F.rpc(nombre, { negocio: fb.negocioId, ...args });
+    cajaProteccion = true;
+    return r;
+  } catch (e) {
+    if (CajaReglas.faltaFuncion(e)) { cajaProteccion = false; return undefined; }
+    if (e && e.code === "invalid-argument" && e.message) e.aviso = e.message;
+    throw e;
+  }
+}
+// ventas de esta cuenta que aún esperan en la cola del equipo (hechas sin internet)
+async function cajaPendientes() {
+  if (!fb || !fb.F.escriturasPendientes) return 0;
+  try { await fb.F.enviarPendientes(); } catch {}
+  return fb.F.escriturasPendientes(fb.negocioId);
+}
+// lo que respondió el servidor se ve enseguida, sin esperar al aviso en vivo
+function cajaGuardarLocal(c) {
+  if (!c || !c.id) return;
+  S.cajas = [...S.cajas.filter(x => x.id !== c.id), { ...c }];
+}
 const cajaAbierta = () => S.cajas.filter(c => c.estado === "abierta").sort((a, b) => String(b.abiertaEn).localeCompare(String(a.abiertaEn)))[0] || null;
 const cajasCerradas = () => S.cajas.filter(c => c.estado === "cerrada").sort((a, b) => String(b.cerradaEn).localeCompare(String(a.cerradaEn)));
 // acepta 150, 150.50 o 150,50; lo demás (como 1,200) se rechaza para no leer mal el monto
@@ -10,7 +37,7 @@ function cajaMonto(txt) {
   return /^\d+(\.\d{1,2})?$/.test(t) ? round2(t) : null;
 }
 function cajaResumen(c) {
-  const notes = S.notes.filter(n => String(n.fecha) >= c.abiertaEn);
+  const notes = CajaReglas.notasDeCaja(c, S.notes);
   const ok = notes.filter(n => n.estado !== "anulada");
   const pagos = pagoResumen(notes);
   const efectivo = pagos.find(d => d.label === PAGO_INICIAL)?.total || 0;
@@ -100,12 +127,15 @@ function renderCaja() {
   const focusId = document.activeElement && document.activeElement.id;
   const caret = focusId && document.activeElement.selectionStart;
   const abierta = cajaAbierta(), cerradas = cajasCerradas(), ultimo = cerradas[0], ver = puede("caja.ver");
+  const abiertas = S.cajas.filter(c => c.estado === "abierta").length;
+  const avisoUltimo = ultimo && CajaReglas.avisosTrasCierre(ultimo, S.notes);
   const res = abierta && cajaResumen(abierta);
   const deOtroDia = abierta && new Date(abierta.abiertaEn).toDateString() !== new Date().toDateString();
   const panel = abierta ? `
       <div class="panel">
         <h2>Cerrar caja</h2>
-        ${navigator.onLine === false ? `<p class="banner">Sin conexión: este cierre solo cuenta las ventas guardadas en este equipo.</p>` : ""}
+        ${navigator.onLine === false ? `<p class="banner">${usaTransacciones() ? "Sin conexión: para cerrar la caja hace falta internet, así el cierre incluye las ventas de todos los equipos. Las cifras de abajo son solo las de este equipo." : "Sin conexión: este cierre solo cuenta las ventas guardadas en este equipo."}</p>` : ""}
+        ${abiertas > 1 ? `<p class="banner">Hay ${abiertas} cajas abiertas a la vez (quedaron de antes). Esta es la más reciente: ciérrala y luego cierra la otra.</p>` : ""}
         ${deOtroDia ? `<p class="banner">Esta caja sigue abierta desde otro día. Ciérrala para empezar la jornada con el monto correcto.</p>` : ""}
         <div class="stats caja-stats">
           <div class="stat rc-stat rs-a"><span class="rs-stat-icon">${rsIcon("plata")}</span><span class="rc-stat-body"><span>Monto inicial</span><b class="num">${money(abierta.montoInicial)}</b></span></div>
@@ -137,16 +167,17 @@ function renderCaja() {
       </div>`;
   el.innerHTML = `
     <div class="toolbar"><div class="rv-head" style="margin-right:auto"><h1>Caja</h1><p class="rv-sub">Abre la caja al empezar y ciérrala contando el efectivo</p></div><span class="rc-estado ${abierta ? "abierta" : ""}"><i></i>${abierta ? "Caja abierta" : "Caja cerrada"}</span></div>
+    ${usaTransacciones() && cajaProteccion === false && ver ? `<p class="banner">Falta instalar en el servidor la protección de caja (cimiento/002_caja_unica.sql): mientras tanto, dos equipos podrían abrir dos cajas y el cierre cuenta solo las ventas de este equipo.</p>` : ""}
     ${cajasBlocked ? `<p class="banner">Para guardar la caja falta actualizar las reglas de Firebase: copia el archivo <b>firestore.rules</b> en Firestore → Reglas → Publicar.</p>` : ""}
     ${notasAviso()}
     <div class="caja-grid">
       ${panel}
-      ${ultimo ? `<div class="caja-last"><h2>Último cierre</h2>${cajaTicketHtml(ultimo)}<div class="ticket-actions"><button class="btn" data-caja-print="${esc(ultimo.id)}">Imprimir cierre</button></div></div>` : ""}
+      ${ultimo ? `<div class="caja-last"><h2>Último cierre</h2>${cajaAvisoHtml(avisoUltimo)}${cajaTicketHtml(ultimo)}<div class="ticket-actions"><button class="btn" data-caja-print="${esc(ultimo.id)}">Imprimir cierre</button></div></div>` : ""}
     </div>
     ${ver && cerradas.length ? `<h2 class="caja-hist">Cierres anteriores</h2><div class="summary-table-wrap"><table class="user-table caja-tabla">
       <thead><tr><th>Cierre</th><th>Cerró</th><th class="num">Esperado</th><th class="num">Contado</th><th>Resultado</th><th></th></tr></thead>
       <tbody>${cerradas.slice(0, 30).map(c => `<tr><td>${fmtDate(c.cerradaEn)}</td><td>${esc(c.cerradaPorNombre || "")}</td><td class="num">${money(c.esperado)}</td><td class="num">${money(c.contado)}</td>
-        <td><span class="chip ${n2(c.diferencia) === 0 ? "ex" : n2(c.diferencia) < 0 ? "out" : "low"}">${esc(cajaDifTxt(c.diferencia))}</span></td>
+        <td><span class="chip ${n2(c.diferencia) === 0 ? "ex" : n2(c.diferencia) < 0 ? "out" : "low"}">${esc(cajaDifTxt(c.diferencia))}</span>${(av => av ? ` <span class="chip low" title="Ventas que llegaron o cambiaron después de este cierre">${av.tardias ? "+" + av.tardias + " tarde" : av.cambios + " cambio" + (av.cambios === 1 ? "" : "s")}</span>` : "")(CajaReglas.avisosTrasCierre(c, S.notes))}</td>
         <td><button class="btn" data-caja-print="${esc(c.id)}">Imprimir</button></td></tr>`).join("")}</tbody>
     </table></div>${cerradas.length > 30 ? `<p class="muted">Se muestran los últimos 30 cierres.</p>` : ""}` : ""}`;
   cajaDifActualizar(res);
@@ -154,6 +185,14 @@ function renderCaja() {
     const i = $("#" + focusId);
     if (i) { i.focus(); i.setSelectionRange(caret, caret); }
   }
+}
+// ventas que llegaron (o se anularon) después de un cierre: no están en sus totales, pero se avisa
+function cajaAvisoHtml(av) {
+  if (!av) return "";
+  const partes = [];
+  if (av.tardias) partes.push((av.tardias === 1 ? "1 venta" : av.tardias + " ventas") + " (" + money(av.total) + ") de esta caja " + (av.tardias === 1 ? "llegó" : "llegaron") + " después del cierre, por ejemplo de un equipo sin internet. No " + (av.tardias === 1 ? "está" : "están") + " en los totales de este cierre.");
+  if (av.cambios) partes.push((av.cambios === 1 ? "1 venta" : av.cambios + " ventas") + " de esta caja se " + (av.cambios === 1 ? "anuló o cambió" : "anularon o cambiaron") + " después del cierre.");
+  return `<p class="banner">${esc(partes.join(" "))} Revísalas en Notas.</p>`;
 }
 function cajaDifActualizar(res) {
   const out = $("#c-dif"); if (!out || !res) return;
@@ -183,11 +222,25 @@ $("#v-caja").addEventListener("click", async e => {
   if (!exigir("caja.usar", "usar la caja")) return;
   const user = usuarioActual();
   if (t.id === "c-abrir") {
-    if (cajaAbierta()) return toast("Ya hay una caja abierta");
     const monto = cajaMonto(cajaForm.inicial);
+    const bloqueo = CajaReglas.puedeAbrir({ servidor: cajaServidor(), enLinea: navigator.onLine !== false, abierta: !!cajaAbierta() });
+    if (bloqueo) return toast(bloqueo);
     if (monto === null) return toast("Escribe el monto inicial, por ejemplo 150.50");
     t.disabled = true;
     try {
+      if (cajaServidor()) {
+        // el servidor abre solo si no hay otra caja abierta en la tienda (aunque otro equipo la abra al mismo tiempo)
+        const r = await cajaRpc("abrir_caja", { caja: uid(), monto, obs: cajaForm.obsApertura.trim(), nombre: user.nombre || "" });
+        if (r !== undefined) {
+          const v = CajaReglas.leerApertura(r);
+          cajaGuardarLocal(r && r.caja);
+          if (!v.ok) { t.disabled = false; renderAll(); return toast(v.aviso); }
+          cajaForm.inicial = ""; cajaForm.obsApertura = "";
+          toast("Caja abierta con " + money(r.caja.montoInicial));
+          renderAll();
+          return;
+        }
+      }
       await putCaja({ id: uid(), estado: "abierta", abiertaEn: new Date().toISOString(), abiertaPorId: user.id, abiertaPorNombre: user.nombre || "", montoInicial: monto, obsApertura: cajaForm.obsApertura.trim() });
       cajaForm.inicial = "";
       cajaForm.obsApertura = "";
@@ -199,9 +252,43 @@ $("#v-caja").addEventListener("click", async e => {
   const abierta = cajaAbierta(); if (!abierta) return;
   const contado = cajaMonto(cajaForm.contado);
   if (contado === null) return toast("Escribe el efectivo contado, por ejemplo 150.50");
-  if (notasEscuchar && notasDesde !== notasInicio && notasDeCache) return toast("Faltan ventas por cargar. Inténtalo cuando haya internet.");
-  if (!confirm("¿Cerrar la caja con " + money(contado) + " contados? Después no se puede reabrir.")) return;
+  const enLinea = navigator.onLine !== false;
   t.disabled = true;
+  let pendientes = 0;
+  if (cajaServidor() && enLinea) { try { pendientes = await cajaPendientes(); } catch {} }
+  t.disabled = false;
+  const bloqueo = CajaReglas.puedeCerrar({ servidor: cajaServidor(), enLinea, pendientes, faltanVentas: !!(notasEscuchar && notasDesde !== notasInicio && notasDeCache) });
+  if (bloqueo) return toast(bloqueo);
+  // quien ve las cifras confirma con lo que espera el SERVIDOR (ventas de todos los equipos), no solo este
+  let pregunta = "¿Cerrar la caja con " + money(contado) + " contados? Después no se puede reabrir.";
+  if (cajaServidor() && puede("caja.ver")) {
+    try {
+      const rs = await cajaRpc("resumen_caja", { caja: abierta.id });
+      if (rs && rs.esperado != null) pregunta = "Efectivo esperado según el servidor: " + money(rs.esperado) + " (" + rs.ventasCount + (rs.ventasCount === 1 ? " venta" : " ventas") + "). Contado: " + money(contado) + " → " + cajaDifTxt(contado - n2(rs.esperado)) + ".\n\n¿Cerrar la caja? Después no se puede reabrir.";
+    } catch {}
+  }
+  if (!confirm(pregunta)) return;
+  t.disabled = true;
+  if (cajaServidor()) {
+    // la misma operación si se reintenta: si el primer intento sí llegó, el servidor devuelve ese cierre
+    if (!cajaCierreOp || cajaCierreOp.caja !== abierta.id) cajaCierreOp = { caja: abierta.id, op: crypto.randomUUID() };
+    try {
+      const r = await cajaRpc("cerrar_caja", { caja: abierta.id, contado, operacion: cajaCierreOp.op, obs: cajaForm.obs.trim(), nombre: user.nombre || "" });
+      if (r !== undefined) {
+        const v = CajaReglas.leerCierre(r);
+        cajaGuardarLocal(r && r.caja);
+        if (r && r.caja) cajaCierreOp = null;
+        if (v.ok) { cajaForm.contado = ""; cajaForm.obs = ""; toast("Caja cerrada. " + cajaDifTxt(r.caja.diferencia)); }
+        else toast(v.aviso);
+        renderAll();
+        return;
+      }
+    } catch (err) {
+      t.disabled = false;
+      // no se sabe si llegó: la caja sigue abierta en pantalla hasta que el servidor lo confirme
+      return toast(CajaReglas.esDeRed(err) ? "No llegó la confirmación del cierre. La caja sigue abierta hasta que el servidor lo confirme: vuelve a tocar «Cerrar caja» cuando haya internet." : failMsg(err));
+    }
+  }
   const cerradaEn = new Date().toISOString(), res = cajaResumen(abierta), diferencia = round2(contado - res.esperado);
   try {
     await patchCaja(abierta.id, {
