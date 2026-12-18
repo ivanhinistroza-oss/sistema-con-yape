@@ -118,11 +118,18 @@ async function renovarAhora() {
   // Otra pestaña pudo renovarla mientras esta esperaba su turno.
   if (actual.vence - Date.now() > MARGEN_MS) { sesion = actual; return actual; }
   if (globalThis.navigator?.onLine === false) return actual;
-  const res = await fetch(`${CIMIENTO_URL}/auth/v1/refresh`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ refresh_token: actual.refresh_token }),
-  });
+  // Al volver de la suspensión el internet tarda unos segundos aunque el navegador diga que hay red:
+  // ese fallo es «sin conexión» (la venta queda en cola y se envía sola), no un error desconocido.
+  let res;
+  try {
+    res = await fetch(`${CIMIENTO_URL}/auth/v1/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: actual.refresh_token }),
+    });
+  } catch {
+    throw errorCon("unavailable", "Sin conexión.");
+  }
   if (res.status === 401 || res.status === 400) {
     window.dispatchEvent(new CustomEvent("mostrador:aviso", { detail: { mensaje: "La sesión venció y no se pudo renovar. Las ventas pendientes siguen guardadas; vuelve a entrar cuando tengas conexión." } }));
     return actual;
