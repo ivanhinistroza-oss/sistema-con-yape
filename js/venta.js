@@ -408,6 +408,7 @@ async function emitNote(btn) {
   const yapePago = await yapeApartarParaVenta(dividido ? div.yape : totalCobro, note.folio);
   if (yapePago === false) { btn.disabled = false; return; }
   if (yapePago) { note.yapeId = yapePago.id; note.yapeNombre = yapePago.nombre || ""; note.yapeMonto = n2(yapePago.monto); }
+  let guardada = false; // la venta ya quedó en la base: un error de pantalla después NO es una venta fallida
   try {
     await flushPendingStock();
     note.vendedorId = usuarioActual()?.id;
@@ -432,6 +433,7 @@ async function emitNote(btn) {
       }
       saleAdjusting = false;
     }
+    guardada = true;
     // la cotización de la que salió la venta queda marcada como vendida
     if (fromQuote) { try { await patchQuote(fromQuote, { estado: "vendida", notaId: note.id, notaFolio: note.folio }); } catch {} }
     if (note.comprobante) corrUsar(note.comprobante.serie, note.comprobante.numero);
@@ -440,7 +442,17 @@ async function emitNote(btn) {
     toast((note.comprobante ? COMP_TIPOS[comp].corto + " " + compNumTxt(note.comprobante) : "Nota " + folioTxt(note.folio)) + " emitida" + (yapePago ? " · Yape de " + (yapePago.nombre || "cliente") + " marcado como usado" : ""));
     if (yapePago) yapeConsultar();
     go("notas");
-  } catch (err) { saleAdjusting = false; toast("No se pudo emitir la nota; se revirtieron los cambios. " + failMsg(err)); btn.disabled = false; await yapeDevolver(yapePago); }
+  } catch (err) {
+    saleAdjusting = false;
+    if (guardada) {
+      // Se guardó (stock y nota): no se devuelve el Yape ni se deja la venta para cobrarla otra vez.
+      console.error("Venta guardada, pero falló la pantalla:", err);
+      draft = blankDraft(); saveDraft(); S.selNote = note.id;
+      toast("Nota " + folioTxt(note.folio) + " emitida. La pantalla tuvo un problema al actualizarse (" + String(err && err.message || err).slice(0, 100) + ").");
+      try { go("notas"); } catch (e) { console.error(e); }
+      return;
+    }
+    toast("No se pudo emitir la nota; se revirtieron los cambios. " + failMsg(err)); btn.disabled = false; await yapeDevolver(yapePago); }
 }
 async function readNotes() {
   if (db && db.lastNotes) return db.lastNotes();

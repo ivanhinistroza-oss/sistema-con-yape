@@ -392,7 +392,9 @@ function failMsg(e) {
   if (c === "permission-denied") return "No tienes permiso para guardar esto.";
   if (c === "invalid_argument") return "No tienes permiso para guardar cambios en esta app.";
   if (c === "quota_exceeded") return "El almacén está lleno. Elimina notas o productos antiguos.";
-  return "No se pudo guardar. Revisa tu conexión e inténtalo otra vez.";
+  // el detalle ayuda a saber qué pasó cuando no es la conexión
+  const det = e && (e.message || e.code);
+  return "No se pudo guardar. Revisa tu conexión e inténtalo otra vez." + (det && det !== "Sin conexión." ? " (Detalle: " + String(det).slice(0, 120) + ")" : "");
 }
 
 

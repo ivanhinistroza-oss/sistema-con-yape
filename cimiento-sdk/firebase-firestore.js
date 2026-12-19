@@ -271,11 +271,14 @@ function avisar(oyente, fromCache = false) {
   const filas = ordenar(oyente);
   const cambios = oyente.pendientes || 0;
   oyente.pendientes = 0;
-  if (oyente.q.tipo === "doc") {
-    oyente.cb({ ...snapDoc(oyente.q.id, filas[0]?.data), metadata: { fromCache } });
-  } else {
-    oyente.cb({ ...snapColeccion(filas, cambios), metadata: { fromCache } });
-  }
+  // Un error al dibujar la pantalla no debe romper la escritura que provocó el aviso (p. ej. una venta ya guardada).
+  try {
+    if (oyente.q.tipo === "doc") {
+      oyente.cb({ ...snapDoc(oyente.q.id, filas[0]?.data), metadata: { fromCache } });
+    } else {
+      oyente.cb({ ...snapColeccion(filas, cambios), metadata: { fromCache } });
+    }
+  } catch (e) { console.error("Error al mostrar los datos nuevos:", e); }
 }
 
 function programar(oyente) {
@@ -497,8 +500,8 @@ export async function rpc(nombre, args) {
   if (!navigator.onLine) return enCola();
   try {
     const r = await llamar(nombre, { ...payload, en_linea: true });
-    await reflejarStock();
-    if (nombre === "movimiento") await reflejarNota(r);
+    // Ya quedó en el servidor: si falla mostrarlo en este equipo, igual se devuelve bien (el tiempo real lo corrige).
+    try { await reflejarStock(); if (nombre === "movimiento") await reflejarNota(r); } catch (e) { console.error("No se pudo reflejar en este equipo:", e); }
     return r;
   } catch (e) { if (e.code !== "unavailable") throw e; return enCola(); }
 }
