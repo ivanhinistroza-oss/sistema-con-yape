@@ -232,7 +232,8 @@ function aplicarPermisosUI() {
   $("#userMenu").hidden = false;
   const user = usuarioActual();
   const role = user?.rol === "admin" ? "Administrador" : "Vendedor";
-  $("#userMenu").innerHTML = '<span class="user-avatar" aria-hidden="true">' + esc((user?.nombre || "?").trim().charAt(0).toUpperCase()) + '</span>' +
+  $("#userMenu").innerHTML = (fbMode ? '<button type="button" class="user-tienda" id="tiendaBtn" title="Cambiar de tienda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9M3 9h18M3 9v1a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0V9M5 13v7h14v-7M10 20v-4h4v4"/></svg><span><b>' + esc((S.settings && S.settings.negocio) || "Mi tienda") + '</b><small>Cambiar de tienda</small></span></button>' : '') +
+    '<span class="user-avatar" aria-hidden="true">' + esc((user?.nombre || "?").trim().charAt(0).toUpperCase()) + '</span>' +
     '<span class="user-datos"><b>' + esc(user?.nombre || "") + '</b><span class="chip">' + role + '</span></span>' +
     '<button class="btn user-salir" id="logout" title="Cerrar sesión" aria-label="Cerrar sesión"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>';
   $("#logout").onclick = cerrarSesion;

@@ -2,7 +2,7 @@
 //   node scripts/aplicar-neon.mjs                 aplica cimiento/*.sql, en orden
 //   node scripts/aplicar-neon.mjs --solo-revisar  solo mira, no cambia nada
 // Lee DATABASE_URL_UNPOOLED de superbase/.env.local sin mostrarla nunca.
-// 001 solo agrega una función. 002 (caja) agrega un índice único y una columna a las tablas, dos
+// 001 solo agrega una función. 003 (traslados) agrega la tabla traslados y las funciones mis_tiendas, trasladar_stock y traslados_recientes. 002 (caja) agrega un índice único y una columna a las tablas, dos
 // disparadores y rehace el disparador «reglas» de cajas: aplicarlo DESPUÉS de publicar la app que lo usa.
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';

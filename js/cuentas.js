@@ -79,16 +79,18 @@ function datosLocales() {
 }
 function renderFbNegocio(error = "") {
   const user = fb.auth.currentUser;
-  const local = datosLocales();
+  const otra = sessionStorage.getItem(OTRA_TIENDA); // vino de «Cambiar de tienda»: ya tiene una tienda
+  const local = otra ? null : datosLocales();
   fbPantalla(`<div class="auth-card">
-    <h1>Tu negocio</h1>
+    <h1>${otra ? "Otra tienda" : "Tu negocio"}</h1>
+    ${otra ? '<p class="muted">Crea otra tienda (por ejemplo, otra sucursal) o únete a una con el código que te dio su administrador. Quedarás como administrador de la tienda que crees.</p>' : ""}
     <p class="muted">Entraste como ${esc(user.email)}</p>
     ${error ? `<p class="warnline" role="alert">${esc(error)}</p>` : ""}
     <form id="fbCrear" class="f-stack">
-      <h2>Crear mi negocio</h2>
-      <label class="f"><span>Nombre del negocio</span><input name="negocio" required value="${esc(local?.settings?.negocio && local.settings.negocio !== "Mi negocio" ? local.settings.negocio : "")}"></label>
+      <h2>${otra ? "Crear otra tienda" : "Crear mi negocio"}</h2>
+      <label class="f"><span>${otra ? "Nombre de la tienda o sucursal" : "Nombre del negocio"}</span><input name="negocio" required value="${esc(local?.settings?.negocio && local.settings.negocio !== "Mi negocio" ? local.settings.negocio : "")}"></label>
       ${local ? `<label class="check"><input type="checkbox" name="copiar" checked> Copiar lo que ya tengo en este equipo (${(local.products || []).length} productos y ${(local.notes || []).length} notas)</label>` : ""}
-      <button class="btn primary" type="submit">Crear negocio</button>
+      <button class="btn primary" type="submit">${otra ? "Crear tienda" : "Crear negocio"}</button>
     </form>
     <hr class="auth-sep">
     <form id="fbUnirme" class="f-stack">
@@ -97,9 +99,11 @@ function renderFbNegocio(error = "") {
       <label class="f"><span>Código</span><input name="codigo" required autocomplete="off" autocapitalize="characters" placeholder="ABCD-2345"></label>
       <button class="btn" type="submit">Unirme</button>
     </form>
+    ${otra ? '<button class="btn" type="button" id="fbVolver">Volver a mi tienda</button>' : ""}
     <button class="btn ghost" type="button" id="fbSalir">Cerrar sesión</button>
   </div>`);
   $("#fbSalir").onclick = () => fb.A.signOut(fb.auth);
+  if (otra) $("#fbVolver").onclick = () => { sessionStorage.removeItem(OTRA_TIENDA); location.reload(); };
   $("#fbCrear").onsubmit = async e => {
     e.preventDefault();
     const d = new FormData(e.currentTarget);
@@ -167,6 +171,15 @@ async function fbEntrar(user) {
   fbCargando("Cargando tu negocio…");
   const { F, fs } = fb;
   try {
+    // «Crear otra tienda o unirme» desde Cambiar de tienda
+    if (sessionStorage.getItem(OTRA_TIENDA)) return renderFbNegocio();
+    // la tienda que eligió esta pestaña (Cambiar de tienda), si sigue activa ahí
+    const elegida = sessionStorage.getItem(TIENDA_TAB);
+    if (elegida) {
+      const m = await F.getDoc(F.doc(fs, "negocios/" + elegida + "/miembros/" + user.uid)).catch(() => null);
+      if (m && m.exists() && m.data().activo) return await abrirNegocio(elegida);
+      sessionStorage.removeItem(TIENDA_TAB);
+    }
     const perfil = await F.getDoc(F.doc(fs, "usuarios/" + user.uid));
     const nid = perfil.exists() ? perfil.data().negocioId : null;
     if (!nid) return renderFbNegocio();
@@ -187,6 +200,7 @@ async function abrirNegocio(nid) {
   const { F, fs } = fb, user = fb.auth.currentUser;
   fbCargando("Cargando tu negocio…");
   fb.negocioId = nid;
+  try { sessionStorage.setItem(TIENDA_TAB, nid); sessionStorage.removeItem(OTRA_TIENDA); } catch {}
   try { fb.dueno = (await F.getDoc(F.doc(fs, "negocios/" + nid))).data()?.dueno || null; } catch {}
   db = fbDb(nid);
   sessionId = user.uid;

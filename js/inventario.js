@@ -110,6 +110,7 @@ function renderInventario() {
     <div class="toolbar">
       <div class="rv-head" style="margin-right:auto"><h1>Inventario</h1><p class="rv-sub">Tus productos, su precio y cuánto stock queda</p></div>
       <button class="btn" data-view="ingreso" ${puede("stock.ajustar") ? "" : "hidden"}>Ingreso de mercadería</button>
+      <button class="btn" id="trasladoBtn" ${fbMode && usuarioActual()?.rol === "admin" ? "" : "hidden"}>Trasladar a otra tienda</button>
       <button class="btn" id="exportCsv" ${prods.length ? "" : "disabled"} ${puede("datos.exportar") ? "" : "hidden"}>Exportar Excel</button>
       <button class="btn" id="openLabels" ${prods.length ? "" : "disabled"} ${puede("producto.editar") ? "" : "hidden"}>Etiquetas</button>
       <button class="btn primary" id="addProd" ${puede("producto.crear") ? "" : "hidden"}>+ Producto</button>

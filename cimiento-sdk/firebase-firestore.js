@@ -461,6 +461,27 @@ export async function rpc(nombre, args) {
   }
   // ajustar_stock (Mostrador antiguo) y movimiento (venta, anulación o conteo del Mostrador nuevo):
   // se pueden hacer sin internet. Llevan una operación única para que reenviarlos no descuente dos veces.
+  // Traslado a otra tienda: solo con internet. Lo que sale de esta tienda se ve enseguida en este equipo.
+  if (nombre === "trasladar_stock") {
+    const r = await llamar(nombre, args);
+    if (!args.simular && r && !r.repetido) {
+      try {
+        for (const it of args.items || []) for (const o of oyentes) {
+          if (o.q.tabla !== "products") continue;
+          const key = `${args.origen}/${it.id}`, f = o.filas.get(key);
+          if (!f) continue;
+          const data = structuredClone(f.data), cant = Number(it.cant) || 0;
+          if (it.variantId) {
+            const v = (data.variantes || []).find(x => x.id === it.variantId);
+            if (v) v.stock = Number(v.stock || 0) - cant;
+            data.stock = (data.variantes || []).reduce((sum, x) => sum + Number(x.stock || 0), 0);
+          } else data.stock = Number(data.stock || 0) - cant;
+          f.data = data; await fuera.almacen.guardar(`${sesionActual()?.uid || "anon"}:products:${key}`, f); avisar(o);
+        }
+      } catch (e) { console.error("No se pudo reflejar el traslado en este equipo:", e); }
+    }
+    return r;
+  }
   if (nombre !== "ajustar_stock" && nombre !== "movimiento") return llamar(nombre, args);
   const payload = { ...args, operacion: crypto.randomUUID() };
   const piso = x => (payload.piso0 ? Math.max(0, x) : x);
