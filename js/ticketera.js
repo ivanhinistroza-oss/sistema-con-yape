@@ -3,6 +3,7 @@
 // Si no hay ticketera conectada, o el usuario eligió «Ventana del navegador», se imprime como siempre.
 const TKT_CLAVE = "mostrador.ticketera";
 const TKT_VIAS = {
+  windows: { nombre: "USB", ayuda: "La ticketera conectada a esta computadora con cable USB." },
   usb: { nombre: "USB", ayuda: "Con cable USB." },
   ble: { nombre: "Bluetooth", ayuda: "Ticketeras Bluetooth (también desde el celular Android)." },
   serial: { nombre: "Puerto COM", ayuda: "Si en Windows tu ticketera aparece como «COM» (por cable o Bluetooth emparejado)." }
@@ -12,6 +13,9 @@ const TKT_BLE_SERVICIOS = [0x18f0, 0xff00, 0xffe0, 0xfff0, 0xae30, 0xae00, 0xffb
   "e7810a71-73ae-499d-8c15-faa9aef0c3f2", "49535343-fe7d-4ae5-8fa9-9fafd205e455"];
 let tktCfg = tktLeer();
 let tktCon = null;        // conexión abierta: { via, nombre, escribir(bytes), cerrar() }
+const TKT_WIN = /Windows NT/.test(navigator.userAgent);
+const TKT_PUENTE = "http://127.0.0.1:17980"; // Ayudante de impresora (ayudante-impresora/Ayudante.cs)
+let tktAyuda = null;      // Windows: { falta, bloqueado } si no responde el ayudante, o { lista } para elegir impresora
 let tktOcupada = false;   // evita imprimir dos veces con doble toque
 
 function tktLeer() {
@@ -22,6 +26,9 @@ function tktLeer() {
 function tktGuardar() { try { localStorage.setItem(TKT_CLAVE, JSON.stringify(tktCfg)); } catch {} }
 function tktSoporta(via) {
   if (!window.isSecureContext) return false;
+  // En Windows el controlador de la impresora no deja usarla por WebUSB: se imprime por el ayudante.
+  if (via === "windows") return TKT_WIN;
+  if (via === "usb" && TKT_WIN && tktCfg.via !== "usb") return false;
   return via === "usb" ? !!navigator.usb : via === "ble" ? !!navigator.bluetooth : via === "serial" ? !!navigator.serial : false;
 }
 function tktAlgunaVia() { return Object.keys(TKT_VIAS).some(tktSoporta); }
@@ -159,6 +166,54 @@ async function tktAbrirUsb(dev) {
     throw e;
   }
 }
+// ---------- Windows: ayudante de impresora ----------
+async function tktPuente(ruta, bytes) {
+  let r;
+  try { r = await fetch(TKT_PUENTE + ruta, bytes ? { method: "POST", body: new Blob([bytes]), cache: "no-store", credentials: "omit" } : { cache: "no-store", credentials: "omit" }); }
+  catch { const e = tktError("El ayudante de impresora no responde. Toca «Impresora» → «USB» para activarlo."); e.puente = true; throw e; }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw tktError(d.error || "La ticketera no respondió.");
+  return d;
+}
+// true si el navegador tiene bloqueado hablar con programas de esta computadora
+async function tktPuenteBloqueado() {
+  for (const name of ["loopback-network", "local-network-access"]) {
+    try { if ((await navigator.permissions.query({ name })).state === "denied") return true; } catch {}
+  }
+  return false;
+}
+function tktConWindows(nombre) {
+  return { via: "windows", nombre, escribir: b => tktPuente("/imprimir?impresora=" + encodeURIComponent(nombre), b), cerrar: () => {} };
+}
+// Busca las impresoras de Windows; si hay una sola por USB la elige, si no muestra la lista.
+async function tktBuscarWindows() {
+  let d;
+  try { d = await tktPuente("/impresoras"); }
+  catch (e) { if (!e.puente) throw e; tktAyuda = { falta: true, bloqueado: await tktPuenteBloqueado() }; return null; }
+  const lista = (d.impresoras || []).filter(p => !/^(nul:|PORTPROMPT:|FILE:|SHRFAX:|Microsoft\.)/i.test(p.puerto) && !/onenote|pdf|xps|^fax$/i.test(p.nombre));
+  const usb = lista.filter(p => /^(USB|DOT4)/i.test(p.puerto) && !p.apagada);
+  if (usb.length === 1) return tktUsarWindows(usb[0].nombre);
+  tktAyuda = { lista };
+  return null;
+}
+function tktUsarWindows(nombre) {
+  if (tktCon) tktCon.cerrar();
+  tktAyuda = null; tktCon = tktConWindows(nombre);
+  Object.assign(tktCfg, { via: "windows", id: nombre, nombre, modo: "directa" });
+  tktGuardar();
+  return tktCon;
+}
+function tktAyudaHtml() {
+  if (!tktAyuda) return "";
+  if (tktAyuda.lista) return `<div class="tkt-ayuda"><b>${tktAyuda.lista.length ? "¿Cuál es tu ticketera?" : "Windows no tiene ninguna impresora instalada"}</b>
+      ${tktAyuda.lista.length ? `<div class="tkt-vias">${tktAyuda.lista.map(p => `<button type="button" class="btn" data-tkt-win="${esc(p.nombre)}"><b>${esc(p.nombre)}</b><small>${p.apagada ? "Apagada o desconectada" : /^USB/i.test(p.puerto) ? "Por cable USB" : "Lista"}</small></button>`).join("")}</div>`
+        : `<p>Conecta el cable USB, prende la ticketera e instala su programa (el CD o la página de la marca). Luego toca «USB» otra vez.</p>`}</div>`;
+  return `<div class="tkt-ayuda"><b>Falta un paso, solo la primera vez</b>
+      <p>Windows no presta la ticketera USB al navegador. Instala este ayudante pequeño en esta computadora:</p>
+      <ol><li>Descárgalo y ábrelo. Si Windows avisa que no lo conoce: «Más información» → «Ejecutar de todas formas».</li><li>Toca <b>Aceptar</b> para instalarlo.</li><li>Vuelve aquí y toca «Ya lo instalé». Si el navegador pide permiso, toca <b>Permitir</b>.</li></ol>
+      <div class="row-actions"><a class="btn primary" href="./app/AyudanteImpresora.exe" download>Descargar ayudante</a> <button type="button" class="btn" data-tkt-conectar="windows">Ya lo instalé</button></div>
+      ${tktAyuda.bloqueado ? `<p><b>¿Ya lo instalaste y sigue sin conectar?</b> Puede ser el permiso del navegador: toca el ícono a la izquierda de la dirección de la página → permisos del sitio → <b>«Acceso a la red local»</b> (o «Aplicaciones del dispositivo») → <b>Permitir</b>, y recarga.</p>` : ""}</div>`;
+}
 async function tktAbrirSerial(port) {
   if (!port.writable) await port.open({ baudRate: Number(tktCfg.baud) || 9600 });
   const info = port.getInfo ? port.getInfo() : {};
@@ -196,6 +251,8 @@ function tktError(msg) { const e = new Error(msg); e.ticketera = true; return e;
 // Elegir una ticketera nueva (abre la lista del navegador; necesita un toque del usuario).
 async function tktElegir(via) {
   let con;
+  tktAyuda = null;
+  if (via === "windows") return tktBuscarWindows();
   if (via === "usb") {
     const dev = await navigator.usb.requestDevice({ filters: [] });
     con = await tktAbrirUsb(dev); tktCfg.id = tktUsbId(dev);
@@ -216,6 +273,7 @@ async function tktElegir(via) {
 async function tktConectar() {
   if (tktCon && tktCon.via === tktCfg.via) return tktCon;
   const via = tktCfg.via;
+  if (via === "windows") return (tktCon = tktConWindows(tktCfg.id));
   if (via === "usb") {
     const dev = (await navigator.usb.getDevices()).find(d => tktUsbId(d) === tktCfg.id);
     if (dev) return (tktCon = await tktAbrirUsb(dev));
@@ -240,7 +298,7 @@ async function ticketeraImprimir(armarLineas, conLogo, boton, alternativa) {
     const bytes = await tktArmar(armarLineas(), conLogo);
     const con = await tktConectar();
     try { await con.escribir(bytes); }
-    catch (e) { // conexión vieja: se reconecta una vez
+    catch (e) { if (e.ticketera) throw e; // conexión vieja: se reconecta una vez
       tktCon = null; try { con.cerrar(); } catch {}
       await (await tktConectar()).escribir(bytes);
     }
@@ -277,6 +335,7 @@ function ticketeraCardHtml() {
       ${estado}
       <span class="f-label">${tiene ? "Cambiar de ticketera" : "Conectar ticketera"}</span>
       <div class="tkt-vias">${vias.map(v => `<button type="button" class="btn${!tiene && v === vias[0] ? " primary" : ""}" data-tkt-conectar="${v}"><b>${TKT_VIAS[v].nombre}</b><small>${TKT_VIAS[v].ayuda}</small></button>`).join("")}</div>
+      ${tktAyudaHtml()}
       ${tiene ? `
       <span class="f-label">Al tocar «Imprimir»</span>
       ${seg("modo", c.modo, [["directa", "Directo a la ticketera"], ["navegador", "Ventana del navegador"]])}
@@ -311,11 +370,12 @@ document.addEventListener("click", async e => {
   if (t.hasAttribute("data-tkt-abrir")) { setMobileMenu(false); return abrirTicketera(); }
   if (t.dataset.tktConectar) {
     t.disabled = true;
-    try { await tktElegir(t.dataset.tktConectar); toast("Ticketera conectada. Toca «Imprimir prueba» para revisar."); }
+    try { if (await tktElegir(t.dataset.tktConectar)) toast("Ticketera conectada. Toca «Imprimir prueba» para revisar."); }
     catch (err) { if (err.name !== "NotFoundError") toast(err.ticketera ? err.message : "No se pudo conectar: " + (err.message || err.name)); }
     t.disabled = false; tktRedibujar();
     return;
   }
+  if (t.dataset.tktWin) { tktUsarWindows(t.dataset.tktWin); toast("Ticketera elegida. Toca «Imprimir prueba» para revisar."); return tktRedibujar(); }
   if (t.hasAttribute("data-tkt-prueba")) return ticketeraImprimir(tktLineasPrueba, true, t, null);
   if (t.hasAttribute("data-tkt-olvidar")) {
     if (tktCon) tktCon.cerrar(); tktCon = null;
