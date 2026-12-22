@@ -308,7 +308,7 @@ function abrirTicketera() {
 }
 document.addEventListener("click", async e => {
   const t = e.target.closest("button"); if (!t) return;
-  if (t.hasAttribute("data-tkt-abrir")) return abrirTicketera();
+  if (t.hasAttribute("data-tkt-abrir")) { setMobileMenu(false); return abrirTicketera(); }
   if (t.dataset.tktConectar) {
     t.disabled = true;
     try { await tktElegir(t.dataset.tktConectar); toast("Ticketera conectada. Toca «Imprimir prueba» para revisar."); }

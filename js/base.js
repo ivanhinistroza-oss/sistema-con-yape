@@ -227,6 +227,7 @@ function aplicarPermisosUI() {
   document.querySelectorAll('[data-view="reportes"],[data-view="resumen"],[data-view="usuarios"]')
     .forEach(button => button.hidden = !admin);
   document.querySelector('[data-view="config"]').hidden = !puede("ajustes.editar");
+  $("#impresoraTab").hidden = puede("ajustes.editar") || !puede("nota.imprimir"); // el administrador la tiene en Configuración
   document.querySelector('[data-view="pedidos"]').hidden = !puede("pedido.ver");
   document.querySelector('[data-view="ingreso"]').hidden = !puede("stock.ajustar");
   $("#userMenu").hidden = false;
