@@ -49,6 +49,9 @@ function yapeCargarTienda() { // la llama cargarBorradoresCuenta (base.js) al ab
   if (!s && vieja) { s = vieja; try { localStorage.setItem(k, JSON.stringify(s)); } catch {} }
   try { localStorage.removeItem(YAPE_CLAVE); } catch {}
   yapeSesion = s; yapeTodo = yapeDatos = null; yapeVistos = null; yapeError = "";
+  yapeEquipo = null;
+  try { const q = JSON.parse(localStorage.getItem(tiendaClave(YAPE_CLAVE_EQUIPO)) || "null"); if (q && typeof q.equipo === "string") yapeEquipo = q; } catch {}
+  yapeIrEntrada(yapeEquipo ? "tienda" : "libre");
   let c = 0; try { c = Number(localStorage.getItem(tiendaClave(YAPE_CLAVE_COBRO))); } catch {}
   yapeCobroTienda = Number.isInteger(c) && c > 0 ? c : null;
   clearTimeout(yapeTimer); yapeSesionParaAvisos(); yapeBadge();
@@ -100,7 +103,7 @@ async function yapeRpc(nombre, args = {}) {
       if (yapeSesion && yapeSesion.sesion === args.p_sesion) { yapeGuardarSesion(null); yapeTodo = yapeDatos = null; }
       throw new Error("Tu sesión de Yapes terminó. Vuelve a ingresar tu PIN.");
     }
-    throw Object.assign(new Error(msg.replace(/^[a-z_]+:\s*/, "")), { red: r.status >= 500 });
+    throw Object.assign(new Error(msg.replace(/^[a-z_]+:\s*/, "")), { red: r.status >= 500, equipo: msg.startsWith("equipo_invalido") });
   }
   return d;
 }
@@ -375,32 +378,80 @@ function yapeTiendasHtml() {
 }
 
 // ---- pantalla de entrada (nombre y PIN de Yapes) ----
+// Las tiendas con usuario y contraseña en el panel de Yapes no salen en la lista general: se escriben una vez en este
+// equipo y desde ahí se ven los nombres de esa tienda. La contraseña no se guarda; se guarda el permiso que da el
+// servidor ("equipo"), que solo sirve para ver los nombres y poner el PIN. También es por tienda del sistema.
+const YAPE_CLAVE_EQUIPO = "mostrador.yape.equipo";
+let yapeEquipo = null;       // { equipo, usuario, tienda_nombre }
+let yapeEntrada = "libre";   // "libre": administradores y tiendas sin contraseña · "tienda": nombres de yapeEquipo · "clave": usuario y contraseña
+function yapeGuardarEquipo(e) {
+  yapeEquipo = e;
+  try { const k = tiendaClave(YAPE_CLAVE_EQUIPO); e ? localStorage.setItem(k, JSON.stringify(e)) : localStorage.removeItem(k); } catch {}
+}
+function yapeIrEntrada(modo, error = "") {
+  yapeEntrada = modo === "tienda" && !yapeEquipo ? "libre" : modo;
+  yapeTrabajadores = null; yapeElegido = null; yapeError = error;
+}
+// el permiso de este equipo venció o cambiaron la contraseña de la tienda
+function yapeOlvidarEquipo(mensaje) {
+  const usuario = yapeEquipo && yapeEquipo.usuario;
+  yapeGuardarEquipo(null); yapeIrEntrada("clave", mensaje.charAt(0).toUpperCase() + mensaje.slice(1)); renderYapes();
+  const u = $("#yape-usuario"); if (u && usuario) { u.value = usuario; $("#yape-clave").focus(); }
+}
+function yapeCargarNombres() {
+  const modo = yapeEntrada, equipo = yapeEquipo, vigente = () => !yapeSesion && yapeEntrada === modo && yapeEquipo === equipo;
+  yapeRpc("yape_trabajadores", modo === "tienda" ? { p_equipo: equipo.equipo } : {})
+    .then(t => { if (!vigente()) return; yapeTrabajadores = t || []; if (yapeTrabajadores.length === 1) yapeElegido = yapeTrabajadores[0].id; yapeEntradaRedibujar(); })
+    .catch(e => { if (!vigente()) return; if (e.equipo) return yapeOlvidarEquipo(e.message); yapeError = e.message; yapeTrabajadores = []; yapeEntradaRedibujar(); });
+}
+const yapeEntradaRedibujar = () => { if (S.view === "yapes") renderYapes(); };
 function yapeEntrarHtml() {
-  if (!yapeTrabajadores) {
-    yapeRpc("yape_trabajadores").then(t => { yapeTrabajadores = t || []; if (yapeTrabajadores.length === 1) yapeElegido = yapeTrabajadores[0].id; renderYapes(); })
-      .catch(e => { yapeError = e.message; yapeTrabajadores = []; renderYapes(); });
-    return `<div class="panel yape-entrar"><p class="muted">Cargando…</p></div>`;
-  }
+  const error = yapeError ? `<p class="yape-error" role="alert">${esc(yapeError)}</p>` : "";
+  const ir = (modo, texto) => `<button type="button" class="linklike" data-yape-entrada="${modo}">${texto}</button>`;
+  if (yapeEntrada === "clave") return `<div class="panel yape-entrar">
+    <h2>Entrar con la cuenta de la tienda</h2>
+    <p class="muted">Es el usuario y la contraseña que la tienda tiene en el panel de Yapes. Se escriben una sola vez en este equipo; después cada trabajador entra con su nombre y PIN.</p>
+    ${error}
+    <form id="yape-tienda-form" class="yape-pin yape-cuenta">
+      <label class="f"><span>Usuario de la tienda</span><input id="yape-usuario" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30" required></label>
+      <label class="f"><span>Contraseña</span><input id="yape-clave" type="password" autocomplete="off" maxlength="72" required></label>
+      <button class="btn primary">Continuar</button>
+    </form>
+    <p>${ir(yapeEquipo ? "tienda" : "libre", "Volver a los nombres")}</p>
+  </div>`;
+  if (!yapeTrabajadores) { yapeCargarNombres(); return `<div class="panel yape-entrar"><p class="muted">Cargando…</p></div>`; }
+  const enTienda = yapeEntrada === "tienda";
   const t = yapeTrabajadores.find(x => x.id === yapeElegido);
-  const variasTiendas = new Set(yapeTrabajadores.map(x => x.tienda).filter(Boolean)).size > 1;
+  const variasTiendas = !enTienda && new Set(yapeTrabajadores.map(x => x.tienda).filter(Boolean)).size > 1;
   return `<div class="panel yape-entrar">
-    <h2>Entrar a Yapes</h2>
+    <h2>Entrar a Yapes${enTienda && yapeEquipo.tienda_nombre ? " · " + esc(yapeEquipo.tienda_nombre) : ""}</h2>
     <p class="muted">Usa el mismo nombre y PIN del panel de Yapes. Se recuerda en este equipo.</p>
-    ${yapeError ? `<p class="yape-error" role="alert">${esc(yapeError)}</p>` : ""}
-    ${!yapeTrabajadores.length ? `<p class="muted">No se pudo cargar la lista de trabajadores.</p><button class="btn" data-yape-recargar>Intentar de nuevo</button>`
+    ${error}
+    ${!yapeTrabajadores.length ? (enTienda && !yapeError ? `<p class="muted">Esta tienda todavía no tiene trabajadores. Créalos en el panel de Yapes (Admin).</p>` : `<p class="muted">No se pudo cargar la lista de trabajadores.</p>`) + `<button class="btn" data-yape-recargar>Intentar de nuevo</button>`
     : !t ? `<div class="yape-nombres">${yapeTrabajadores.map(x => `<button class="btn" data-yape-quien="${x.id}">${esc(x.nombre)}${variasTiendas && x.tienda ? `<small>${esc(x.tienda)}</small>` : ""}</button>`).join("")}</div>`
     : `<form id="yape-pin-form" class="yape-pin">
         <p>Hola, <b>${esc(t.nombre)}</b>${yapeTrabajadores.length > 1 ? ` · <button type="button" class="linklike" data-yape-quien="">No soy yo</button>` : ""}</p>
         <label class="f"><span>PIN</span><input id="yape-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" required autofocus></label>
         <button class="btn primary">Entrar</button>
       </form>`}
+    <p>${enTienda ? ir("libre", "Soy administrador") + " · " + ir("clave", "Cambiar de tienda") : yapeEquipo ? ir("tienda", "Volver a " + esc(yapeEquipo.tienda_nombre || "mi tienda")) : "¿No está tu nombre? " + ir("clave", "Entrar con la cuenta de la tienda")}</p>
   </div>`;
 }
 
 // ---- pantalla Yapes ----
 function renderYapes() {
   const el = $("#v-yapes");
-  if (!yapeSesion) { el.innerHTML = `<div class="toolbar"><div class="rv-head"><h1>Yapes</h1><p class="rv-sub">Los Yapes que llegan al celular de la tienda.</p></div></div>` + yapeEntrarHtml(); const i = $("#yape-pin"); if (i) i.focus(); return; }
+  if (!yapeSesion) {
+    // si la pantalla se redibuja sola (llegó una venta de otro equipo), no se pierde lo que se estaba escribiendo
+    const ids = ["yape-pin", "yape-usuario", "yape-clave"], antes = ids.map(id => [id, $("#" + id)?.value || ""]), foco = document.activeElement?.id, quien = el.dataset.quien;
+    el.innerHTML = `<div class="toolbar"><div class="rv-head"><h1>Yapes</h1><p class="rv-sub">Los Yapes que llegan al celular de la tienda.</p></div></div>` + yapeEntrarHtml();
+    el.dataset.quien = yapeEntrada + ":" + (yapeElegido || "");
+    if (quien === el.dataset.quien) antes.forEach(([id, v]) => { const i = $("#" + id); if (i && v) i.value = v; });
+    const u = $("#yape-usuario"), i = (ids.includes(foco) && $("#" + foco)) || $("#yape-pin") || (u && (u.value ? $("#yape-clave") : u));
+    if (i) i.focus();
+    return;
+  }
+  delete el.dataset.quien;
   if (!yapeDatos && !yapeError) { el.innerHTML = `<div class="view-head"><h1>Yapes</h1></div><p class="muted">Cargando Yapes…</p>`; yapeProgramar(0); return; }
   const pagos = (yapeDatos && yapeDatos.pagos) || [];
   const libres = pagos.filter(p => !p.usado_en), usados = pagos.filter(p => p.usado_en);
@@ -438,6 +489,7 @@ function yapeTicketHtml(p) {
 $("#v-yapes").addEventListener("click", async e => {
   const t = e.target.closest("button"); if (!t) return;
   if (t.dataset.yapeQuien !== undefined) { yapeElegido = t.dataset.yapeQuien ? Number(t.dataset.yapeQuien) : null; yapeError = ""; return renderYapes(); }
+  if (t.dataset.yapeEntrada) { yapeIrEntrada(t.dataset.yapeEntrada); return renderYapes(); }
   if (t.hasAttribute("data-yape-recargar")) { yapeTrabajadores = null; yapeError = ""; return renderYapes(); }
   if (t.dataset.yapeAj) { yapeAjustes[t.dataset.yapeAj] = !yapeAjustes[t.dataset.yapeAj]; yapeGuardarAjustes(); yapeDespertarAudio(); return renderYapes(); }
   if (t.hasAttribute("data-yape-permiso")) return yapePedirPermiso();
@@ -452,7 +504,7 @@ $("#v-yapes").addEventListener("click", async e => {
   if (t.hasAttribute("data-yape-salir")) {
     const s = yapeSesion; yapeGuardarSesion(null); yapeTodo = yapeDatos = null; yapeVistos = null; yapeError = ""; clearTimeout(yapeTimer);
     try { if (s) await yapeRpc("yape_salir", { p_sesion: s.sesion }); } catch {}
-    yapeBadge(); return renderYapes();
+    yapeIrEntrada(yapeEquipo ? "tienda" : "libre"); yapeBadge(); return renderYapes();
   }
   if (t.dataset.yapeVender) return yapeCobrar(t.dataset.yapeVender);
   if (t.dataset.yapeLiberar) {
@@ -464,20 +516,41 @@ $("#v-yapes").addEventListener("click", async e => {
   }
 });
 $("#v-yapes").addEventListener("submit", async e => {
+  if (e.target.id !== "yape-tienda-form") return;
+  e.preventDefault();
+  const usuario = $("#yape-usuario").value.trim(), clave = $("#yape-clave").value, btn = e.target.querySelector("button.primary");
+  if (!usuario || !clave || btn.disabled) return;
+  btn.disabled = true;
+  const de = yapeTiendaDe;
+  try {
+    const r = await yapeRpc("yape_tienda_entrar", { p_usuario: usuario, p_clave: clave });
+    if (r && r.sesion) yapeRpc("yape_salir", { p_sesion: r.sesion }).catch(() => {}); // aquí no se usa la sesión de encargado: cada uno entra con su PIN
+    if (yapeSesion || de !== yapeTiendaDe) return;
+    if (!r || !r.ok) { const k = $("#yape-clave"); if (k) k.value = ""; yapeError = (r && r.error) || "Usuario o contraseña incorrectos."; return renderYapes(); }
+    yapeGuardarEquipo({ equipo: r.equipo, usuario: r.usuario, tienda_nombre: r.tienda_nombre });
+    yapeIrEntrada("tienda"); renderYapes();
+  } catch (err) { yapeError = err.message; renderYapes(); }
+});
+$("#v-yapes").addEventListener("submit", async e => {
   if (e.target.id !== "yape-pin-form") return;
   e.preventDefault();
   const pin = $("#yape-pin").value.trim(), btn = e.target.querySelector("button.primary");
   if (!pin) return;
   btn.disabled = true;
   try {
-    const r = await yapeRpc("yape_entrar", { p_trabajador: yapeElegido, p_pin: pin });
-    if (!r || !r.ok) { yapeError = (r && r.error) || "PIN incorrecto."; return renderYapes(); }
+    const r = await yapeRpc("yape_entrar", { p_trabajador: yapeElegido, p_pin: pin, ...(yapeEntrada === "tienda" && yapeEquipo ? { p_equipo: yapeEquipo.equipo } : {}) });
+    if (!r || !r.ok) { const i = $("#yape-pin"); if (i) i.value = ""; yapeError = (r && r.error) || "PIN incorrecto."; return renderYapes(); }
     yapeDespertarAudio();
     yapeGuardarSesion({ sesion: r.sesion, id: r.id, nombre: r.nombre, admin: !!r.admin });
     yapeError = ""; yapeTodo = yapeDatos = null; yapeVistos = null;
     renderAll();
     yapeSuscribirPush(); // si ya dio permiso de avisos, quedan atados a esta sesión
-  } catch (err) { yapeError = err.message; renderYapes(); }
+  } catch (err) {
+    if (err.equipo) return yapeOlvidarEquipo(err.message);
+    if (/Elige tu nombre/.test(err.message)) yapeIrEntrada(yapeEntrada, "La lista de nombres cambió. Elige tu nombre otra vez o entra con la cuenta de la tienda.");
+    else yapeError = err.message;
+    renderYapes();
+  }
 });
 
 // ---- en Nueva venta: cobrar con Yape en un toque ----

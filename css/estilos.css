@@ -1250,6 +1250,7 @@ nav.tabs button.tab-sub[aria-selected="true"]::before{border-color:var(--accent)
 .yape-pin{display:grid;gap:10px}
 .yape-pin .f{display:grid;gap:5px}.yape-pin .f>span{font-size:13px;font-weight:600}
 .yape-pin input{min-height:46px;padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--fg);font:600 20px var(--f-mono);letter-spacing:.3em}
+.yape-cuenta input{font:500 16px var(--f-body,inherit);letter-spacing:normal}
 .yape-venta{margin-top:10px;padding:12px;border-radius:10px;background:var(--yape-soft);border:1px solid color-mix(in srgb,var(--yape) 35%,transparent);display:grid;gap:8px}
 .yape-venta-head{display:flex;justify-content:space-between;gap:8px;align-items:center;color:var(--yape)}
 .yape-mini-bad{font-size:12px;font-weight:700;color:var(--bad)}

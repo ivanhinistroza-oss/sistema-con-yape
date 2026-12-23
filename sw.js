@@ -1,4 +1,4 @@
-const CACHE_NAME = "mostrador-anularyape-20261222d";
+const CACHE_NAME = "mostrador-entradatienda-20261223a";
 // librerías de Firebase: se guardan para poder abrir la app sin internet
 const SDK_ORIGIN = "https://www.gstatic.com";
 const APP_FILES = [
