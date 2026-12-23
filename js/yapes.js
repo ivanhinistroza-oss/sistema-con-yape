@@ -9,10 +9,9 @@ const YAPE_URL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? location
 const YAPE_SIN_AVISO_MIN = 20;
 let yapeDesfase = 0; // diferencia entre la hora del servidor y la de este equipo
 
-let yapeSesion = null;
-try { yapeSesion = JSON.parse(localStorage.getItem(YAPE_CLAVE) || "null"); } catch {}
-if (!yapeSesion || typeof yapeSesion.sesion !== "string") yapeSesion = null;
-let yapeDatos = null;          // última respuesta de yape_listar del día
+let yapeSesion = null;         // la de la tienda abierta: la carga yapeCargarTienda
+let yapeTodo = null;           // última respuesta de yape_listar del día (el administrador recibe todas las tiendas)
+let yapeDatos = null;          // lo mismo, solo con la tienda que se está mirando en la pantalla Yapes
 let yapeError = "";
 let yapeTrabajadores = null;   // para elegir nombre al entrar
 let yapeElegido = null;        // id del trabajador elegido en la pantalla de PIN
@@ -26,10 +25,48 @@ function yapeElegirTienda(id) {
   yapeTienda = Number.isInteger(id) ? id : null;
   try { yapeTienda === null ? localStorage.removeItem(YAPE_CLAVE_TIENDA) : localStorage.setItem(YAPE_CLAVE_TIENDA, String(yapeTienda)); } catch {}
 }
-function yapeArgsListar() {
-  const a = { p_sesion: yapeSesion.sesion };
-  if (yapeSesion.admin) a.p_tienda = yapeTienda;
-  return a;
+// lo que se ve en la pantalla Yapes: todo, o solo la tienda que eligió el administrador
+function yapeVista(d) {
+  if (!d || !yapeSesion || !yapeSesion.admin || yapeTienda === null) return d;
+  const mia = x => x.tienda === yapeTienda;
+  return { ...d, pagos: (d.pagos || []).filter(mia), ...(Array.isArray(d.captadores) ? { captadores: d.captadores.filter(mia) } : {}) };
+}
+
+// ---- cada tienda del sistema cobra solo con SUS Yapes ----
+// La sesión de Yapes se guarda por tienda: al usar «Cambiar de tienda» no se arrastra la de la otra.
+// El administrador de Yapes ve todas las tiendas, así que elige una vez (por equipo) con cuál se cobra aquí.
+const YAPE_CLAVE_COBRO = "mostrador.yape.tiendaCobro";
+let yapeTiendaDe = null, yapeCobroTienda = null;
+function yapeCargarTienda() { // la llama cargarBorradoresCuenta (base.js) al abrir una tienda
+  if (fbMode && !(typeof fb !== "undefined" && fb && fb.negocioId)) return; // todavía no se sabe qué tienda es
+  const k = tiendaClave(YAPE_CLAVE);
+  if (k === yapeTiendaDe) return;
+  yapeTiendaDe = k;
+  const leer = c => { try { const s = JSON.parse(localStorage.getItem(c) || "null"); return s && typeof s.sesion === "string" ? s : null; } catch { return null; } };
+  let s = leer(k);
+  // antes había una sola sesión para todo el equipo: se queda en la primera tienda que se abra
+  const vieja = leer(YAPE_CLAVE);
+  if (!s && vieja) { s = vieja; try { localStorage.setItem(k, JSON.stringify(s)); } catch {} }
+  try { localStorage.removeItem(YAPE_CLAVE); } catch {}
+  yapeSesion = s; yapeTodo = yapeDatos = null; yapeVistos = null; yapeError = "";
+  let c = 0; try { c = Number(localStorage.getItem(tiendaClave(YAPE_CLAVE_COBRO))); } catch {}
+  yapeCobroTienda = Number.isInteger(c) && c > 0 ? c : null;
+  clearTimeout(yapeTimer); yapeSesionParaAvisos(); yapeBadge();
+  if (yapeSesion) { yapeProgramar(1500); setTimeout(yapeSuscribirPush, 3000); }
+}
+function yapeElegirCobro(id) {
+  yapeCobroTienda = id || null;
+  try { const k = tiendaClave(YAPE_CLAVE_COBRO); yapeCobroTienda ? localStorage.setItem(k, String(yapeCobroTienda)) : localStorage.removeItem(k); } catch {}
+}
+// tiendas entre las que hay que elegir (solo un administrador de Yapes con más de una)
+const yapeTiendasCobro = () => { const t = (yapeSesion && yapeSesion.admin && yapeTodo && yapeTodo.tiendas) || []; return t.length > 1 ? t : []; };
+const yapeCobroElegida = () => yapeTiendasCobro().find(t => t.id === yapeCobroTienda) || null;
+// los Yapes con los que se puede cobrar en esta tienda
+function yapePagosCobro() {
+  const pagos = (yapeTodo && yapeTodo.pagos) || [];
+  if (!yapeTiendasCobro().length) return pagos;
+  const t = yapeCobroElegida();
+  return t ? pagos.filter(p => p.tienda === t.id) : [];
 }
 // admin mirando todas las tiendas a la vez: cada Yape dice de qué tienda es
 function yapeMostrarTienda() {
@@ -39,25 +76,31 @@ const yapeDeTienda = p => yapeMostrarTienda() && p.tienda_nombre ? " · " + esc(
 
 function yapeGuardarSesion(s) {
   yapeSesion = s;
-  try { s ? localStorage.setItem(YAPE_CLAVE, JSON.stringify(s)) : localStorage.removeItem(YAPE_CLAVE); } catch {}
+  const k = yapeTiendaDe || tiendaClave(YAPE_CLAVE);
+  try { s ? localStorage.setItem(k, JSON.stringify(s)) : localStorage.removeItem(k); } catch {}
   yapeSesionParaAvisos();
 }
+// error.red = no se sabe si el servidor llegó a hacerlo (se cortó el internet, tardó demasiado o falló)
+const yapeErrorRed = m => Object.assign(new Error(m), { red: true });
+const YAPE_ESPERA = 12000;
 async function yapeRpc(nombre, args = {}) {
-  let r;
+  let r, d = null;
+  const corte = new AbortController(), reloj = setTimeout(() => corte.abort(), YAPE_ESPERA);
   try {
     r = await fetch(YAPE_URL + "/rest/v1/rpc/" + nombre, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(args), cache: "no-store", credentials: "omit",
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(args), cache: "no-store", credentials: "omit", signal: corte.signal,
     });
-  } catch { throw new Error("No hay conexión. Revisa el internet e intenta de nuevo."); }
-  let d = null;
-  try { d = await r.json(); } catch {}
+    const texto = await r.text();
+    try { d = JSON.parse(texto); } catch { if (r.ok) throw new Error("respuesta incompleta"); }
+  } catch { throw yapeErrorRed("No hay conexión. Revisa el internet e intenta de nuevo."); }
+  finally { clearTimeout(reloj); }
   if (!r.ok) {
     const msg = (d && typeof d.error === "string" && d.error) || "Error del servidor (" + r.status + "). Intenta de nuevo.";
     if (msg.startsWith("sesion_invalida")) {
-      yapeGuardarSesion(null); yapeDatos = null;
+      if (yapeSesion && yapeSesion.sesion === args.p_sesion) { yapeGuardarSesion(null); yapeTodo = yapeDatos = null; }
       throw new Error("Tu sesión de Yapes terminó. Vuelve a ingresar tu PIN.");
     }
-    throw new Error(msg.replace(/^[a-z_]+:\s*/, ""));
+    throw Object.assign(new Error(msg.replace(/^[a-z_]+:\s*/, "")), { red: r.status >= 500 });
   }
   return d;
 }
@@ -74,18 +117,18 @@ function yapeProgramar(ms) {
 async function yapeConsultar() {
   if (!yapeSesion || yapeConsultando) return yapeProgramar();
   yapeConsultando = true;
+  const sesion = yapeSesion.sesion;
   try {
-    const d = await yapeRpc("yape_listar", yapeArgsListar());
-    // respuesta de una tienda que ya no es la elegida (se cambió mientras se consultaba): se ignora
-    if (yapeSesion && yapeSesion.admin && (d.tienda ?? null) !== yapeTienda) return;
-    const antes = yapeDatos ? JSON.stringify(yapeDatos.pagos) + yapeCaptadorHtml() : "";
-    yapeDatos = d; yapeError = "";
+    const d = await yapeRpc("yape_listar", { p_sesion: sesion });
+    if (!yapeSesion || yapeSesion.sesion !== sesion) return; // se salió o se cambió de tienda mientras se consultaba
+    const antes = yapeTodo ? JSON.stringify([yapeTodo.pagos, yapeTodo.tiendas]) + yapeCaptadorHtml() : "";
+    // la tienda que se miraba ya no existe: se vuelve a "Todas"
+    if (yapeSesion.admin && yapeTienda !== null && !(d.tiendas || []).some(t => t.id === yapeTienda)) { yapeElegirTienda(null); yapeVistos = null; }
+    yapeTodo = d; yapeDatos = yapeVista(d); yapeError = "";
     if (d.ahora) yapeDesfase = new Date(d.ahora).getTime() - Date.now();
-    yapeAvisarNuevos(d.pagos || []);
-    if (antes !== JSON.stringify(d.pagos) + yapeCaptadorHtml()) yapeRedibujar();
+    yapeAvisarNuevos(yapeDatos.pagos || []);
+    if (antes !== JSON.stringify([d.pagos, d.tiendas]) + yapeCaptadorHtml()) yapeRedibujar();
   } catch (e) {
-    // la tienda guardada ya no existe: se vuelve a "Todas"
-    if (/Esa tienda no existe/.test(e.message) && yapeTienda !== null) { yapeElegirTienda(null); yapeVistos = null; return; }
     const cambio = yapeError !== e.message;
     yapeError = e.message;
     if (cambio) yapeRedibujar();
@@ -153,12 +196,21 @@ function yapeCartel(p, sinSonido) {
 }
 function yapeCobrar(id) {
   // si la venta en curso ya suma exactamente ese Yape, se cobra y emite de una vez
-  const p = yapeDatos && (yapeDatos.pagos || []).find(x => x.id === Number(id));
+  const p = yapeTodo && (yapeTodo.pagos || []).find(x => x.id === Number(id));
+  // un Yape de otra tienda no paga una venta de esta
+  if (p && yapeTiendasCobro().length && !yapePagosCobro().includes(p)) {
+    const t = yapeCobroElegida();
+    if (t) return toast("Ese Yape es de " + (p.tienda_nombre || "otra tienda") + ". Aquí se cobra con los de " + t.nombre + ".");
+    draft.pago = "Yape"; draft.recibido = ""; draft.yapeId = null; saveDraft();
+    if (S.view === "venta") renderVenta(); else go("venta");
+    if (draft.items.length) cobroAbrir();
+    return toast("Primero elige con los Yapes de qué tienda se cobra aquí.");
+  }
   if (p && !p.usado_en && draft.items.length && draft.pago !== PAGO_DIVIDIDO && Math.abs(n2(p.monto) - draftTotal()) < 0.005) {
     if (S.view !== "venta") go("venta");
     return yapeCobrarYa(id);
   }
-  draft.pago = "Yape"; draft.recibido = ""; draft.yapeId = Number(id); saveDraft();
+  draft.pago = "Yape"; draft.recibido = ""; draft.yapeId = Number(id); draft.yapeAuto = false; saveDraft();
   if (S.view === "venta") renderVenta(); else go("venta");
   if (draft.items.length) cobroAbrir();
   toast("Yape elegido. Agrega los productos y emite la venta.");
@@ -284,7 +336,7 @@ function yapeCelEstado(c) {
   if (c.vinculado === false) return { mal: true, sin: true };
   // último contacto: el reporte del celular o el último Yape de su tienda que registró (lo que sea más reciente)
   let ult = c.ultimo_contacto ? new Date(c.ultimo_contacto).getTime() : 0;
-  (yapeDatos.pagos || []).forEach(p => {
+  (yapeTodo.pagos || []).forEach(p => {
     if (c.tienda != null && p.tienda != null && p.tienda !== c.tienda) return;
     const t = new Date(p.creado_en || 0).getTime(); if (t > ult) ult = t;
   });
@@ -393,11 +445,11 @@ $("#v-yapes").addEventListener("click", async e => {
   if (t.dataset.yapeTienda !== undefined) {
     const id = t.dataset.yapeTienda ? Number(t.dataset.yapeTienda) : null;
     if (id === yapeTienda) return;
-    yapeElegirTienda(id); yapeVistos = null; // lo que aparece al cambiar de tienda no es "nuevo": no suena
+    yapeElegirTienda(id); yapeDatos = yapeVista(yapeTodo); yapeVistos = null; // lo que aparece al cambiar de tienda no es "nuevo": no suena
     renderYapes(); return yapeProgramar(0);
   }
   if (t.hasAttribute("data-yape-salir")) {
-    const s = yapeSesion; yapeGuardarSesion(null); yapeDatos = null; yapeVistos = null; yapeError = ""; clearTimeout(yapeTimer);
+    const s = yapeSesion; yapeGuardarSesion(null); yapeTodo = yapeDatos = null; yapeVistos = null; yapeError = ""; clearTimeout(yapeTimer);
     try { if (s) await yapeRpc("yape_salir", { p_sesion: s.sesion }); } catch {}
     yapeBadge(); return renderYapes();
   }
@@ -421,7 +473,7 @@ $("#v-yapes").addEventListener("submit", async e => {
     if (!r || !r.ok) { yapeError = (r && r.error) || "PIN incorrecto."; return renderYapes(); }
     yapeDespertarAudio();
     yapeGuardarSesion({ sesion: r.sesion, id: r.id, nombre: r.nombre, admin: !!r.admin });
-    yapeError = ""; yapeDatos = null; yapeVistos = null;
+    yapeError = ""; yapeTodo = yapeDatos = null; yapeVistos = null;
     renderAll();
     yapeSuscribirPush(); // si ya dio permiso de avisos, quedan atados a esta sesión
   } catch (err) { yapeError = err.message; renderYapes(); }
@@ -432,9 +484,9 @@ $("#v-yapes").addEventListener("submit", async e => {
 // botón que elige ese Yape y emite la venta. Y si se elige «Yape» y hay uno solo así, queda elegido solo.
 const YAPE_SUGERIR_MIN = 30;
 function yapeSugeridos(total) {
-  if (!yapeSesion || !yapeDatos || !(total > 0)) return [];
+  if (!yapeSesion || !yapeTodo || !(total > 0)) return [];
   const ahora = Date.now() + yapeDesfase;
-  return (yapeDatos.pagos || []).filter(p => !p.usado_en && Math.abs(n2(p.monto) - total) < 0.005)
+  return yapePagosCobro().filter(p => yapeLibre(p) && Math.abs(n2(p.monto) - total) < 0.005)
     .filter(p => { const t = new Date(p.recibido_en).getTime(); return Number.isFinite(t) && ahora - t <= YAPE_SUGERIR_MIN * 60000 && ahora - t > -300000; })
     .sort((a, b) => new Date(b.recibido_en) - new Date(a.recibido_en));
 }
@@ -454,7 +506,13 @@ function yapeSugerenciaHtml() {
   </div>`;
 }
 // al elegir «Yape»: si hay un solo Yape reciente por el total, se elige solo
+// Y si el total cambió (o ese Yape ya se usó), se suelta el que se había elegido solo: era de otro monto.
 function yapeAutoElegir() {
+  if (ventaEmitiendo) return; // a mitad de una venta no se cambia de Yape
+  if (draft.yapeAuto && draft.yapeId && yapeTodo) {
+    const p = yapeDeVenta();
+    if (!yapeEsPropio(p) && (draft.pago !== "Yape" || !p || p.usado_en || Math.abs(n2(p.monto) - draftTotal()) >= 0.005)) { draft.yapeId = null; draft.yapeAuto = false; saveDraft(); }
+  }
   if (draft.pago !== "Yape" || draft.yapeId || !draft.items.length) return;
   const lista = yapeSugeridos(draftTotal());
   if (lista.length === 1) { draft.yapeId = lista[0].id; draft.yapeAuto = true; saveDraft(); }
@@ -474,26 +532,47 @@ $("#v-venta").addEventListener("click", e => {
 
 // ---- en Nueva venta: elegir el Yape que pagó esta venta ----
 function yapeDeVenta() {
-  if (!draft.yapeId || !yapeDatos) return null;
-  return (yapeDatos.pagos || []).find(p => p.id === draft.yapeId) || null;
+  if (!draft.yapeId || !yapeTodo) return null;
+  return yapePagosCobro().find(p => p.id === draft.yapeId) || null;
+}
+// ¿lo apartó esta misma venta en un intento que no terminó? (la nota del Yape lleva el código de la venta)
+function yapeEsPropio(p) {
+  const a = draft.yapeApartado;
+  return !!(p && p.usado_en && a && a.id === p.id && String(p.nota || "").endsWith("#" + a.cod)
+    && !S.notes.some(n => n.yapeId === p.id && n.estado !== "anulada")); // si ya hay una venta con ese Yape, no se usa otra vez
+}
+const yapeLibre = p => !p.usado_en || yapeEsPropio(p);
+// administrador con varias tiendas: con los Yapes de cuál se cobra aquí
+function yapeCobroHtml() {
+  const ts = yapeTiendasCobro(), t = yapeCobroElegida();
+  if (!ts.length) { const n = yapeTodo.yo && yapeTodo.yo.tienda_nombre; return n ? `<p class="muted yape-nota">Yapes de <b>${esc(n)}</b></p>` : ""; }
+  if (t) return `<p class="muted yape-nota">Yapes de <b>${esc(t.nombre)}</b> · <button type="button" class="linklike" data-yape-cobro="">Cambiar</button></p>`;
+  return `<p>¿Con los Yapes de qué tienda se cobra aquí? Se recuerda en este equipo.</p>
+    <div class="yape-elegir" role="group" aria-label="Tienda de los Yapes">${ts.map(x => `<button type="button" data-yape-cobro="${x.id}"><b>${esc(x.nombre)}</b></button>`).join("")}</div>`;
 }
 function yapeSelectorHtml() {
   if (!draftUsaYape()) return `<div id="d-yape" hidden></div>`;
   // en el pago dividido, el Yape debe ser por la parte que no se paga en efectivo
   const total = draftMontoYape() ?? round2(draft.items.reduce((a, i) => a + n2(i.cant) * n2(i.precio), 0));
   if (!yapeSesion) return `<div id="d-yape" class="yape-venta"><p>Para marcar el Yape del cliente como usado, <button type="button" class="linklike" data-view="yapes">entra a Yapes</button> con tu PIN.</p></div>`;
-  if (!yapeDatos) return `<div id="d-yape" class="yape-venta"><p class="muted">${yapeError ? esc(yapeError) : "Cargando Yapes…"}</p></div>`;
+  if (!yapeTodo) return `<div id="d-yape" class="yape-venta"><p class="muted">${yapeError ? esc(yapeError) : "Cargando Yapes…"}</p></div>`;
+  if (yapeTiendasCobro().length && !yapeCobroElegida()) return `<div id="d-yape" class="yape-venta"><div class="yape-venta-head"><b>Yape del cliente</b></div>${yapeCobroHtml()}</div>`;
   yapeAutoElegir();
-  const libres = (yapeDatos.pagos || []).filter(p => !p.usado_en);
-  const elegido = yapeDeVenta();
+  const pagosCobro = yapePagosCobro(), libres = pagosCobro.filter(yapeLibre);
+  const elegido = yapeDeVenta(), propio = yapeEsPropio(elegido);
+  const captadores = Array.isArray(yapeTodo.captadores) ? yapeTodo.captadores : yapeTodo.captador ? [yapeTodo.captador] : [];
+  const celMal = yapeTiendasCobro().length ? captadores.filter(c => c.tienda === yapeCobroTienda) : captadores;
+  const sinCel = !celMal.length || celMal.some(c => yapeCelEstado(c).mal);
   // los que coinciden con el total van primero
   const orden = [...libres].sort((a, b) => (Math.abs(n2(a.monto) - total) < 0.005 ? 0 : 1) - (Math.abs(n2(b.monto) - total) < 0.005 ? 0 : 1));
-  const aviso = elegido && elegido.usado_en ? `<p class="yape-error">Ese Yape ya lo usó ${esc(elegido.usado_por || "otra persona")} a las ${yapeHora(elegido.usado_en)}. Elige otro.</p>`
+  const aviso = elegido && elegido.usado_en && !propio ? `<p class="yape-error">Ese Yape ya lo usó ${esc(elegido.usado_por || "otra persona")} a las ${yapeHora(elegido.usado_en)}. Elige otro.</p>`
     : elegido && Math.abs(n2(elegido.monto) - total) >= 0.005 ? `<p class="yape-warn">El Yape es de <b>${money(elegido.monto)}</b> y la venta es de <b>${money(total)}</b>. Revisa antes de emitir.</p>` : "";
   return `<div id="d-yape" class="yape-venta">
-    <div class="yape-venta-head"><b>Yape del cliente</b>${yapeCaptadorHtml().includes("bad") ? `<span class="yape-mini-bad">Celular de Yape sin conexión</span>` : ""}</div>
+    <div class="yape-venta-head"><b>Yape del cliente</b>${sinCel ? `<span class="yape-mini-bad">Celular de Yape sin conexión</span>` : ""}</div>
+    ${yapeCobroHtml()}
+    ${propio ? `<p class="yape-warn">Este Yape ya quedó apartado para esta venta, que todavía no se guardó. Toca <b>Emitir</b> otra vez. Si no la vas a hacer, pide al administrador que lo libere en Yapes.</p>` : ""}
     ${aviso}
-    ${elegido && draft.yapeAuto && !aviso ? `<p class="yape-auto">✔ Elegido solo: es el único Yape por ${money(total)} de los últimos ${YAPE_SUGERIR_MIN} min.</p>` : ""}
+    ${elegido && draft.yapeAuto && !aviso && !propio ? `<p class="yape-auto">✔ Elegido solo: es el único Yape por ${money(total)} de los últimos ${YAPE_SUGERIR_MIN} min.</p>` : ""}
     ${orden.length || elegido ? `<div class="yape-elegir" role="radiogroup" aria-label="Yape del cliente">
       ${orden.slice(0, 12).map(p => {
         const coincide = Math.abs(n2(p.monto) - total) < 0.005;
@@ -503,6 +582,12 @@ function yapeSelectorHtml() {
     ${draft.yapeId ? `<button type="button" class="linklike" data-yape-elegir="">Quitar Yape elegido</button>` : `<p class="muted yape-nota">Si no eliges uno, la venta se emite igual como Yape, sin marcar ningún pago.</p>`}
   </div>`;
 }
+$("#v-venta").addEventListener("click", e => {
+  const t = e.target.closest("button[data-yape-cobro]"); if (!t) return;
+  e.stopPropagation(); if (ventaEmitiendo) return;
+  yapeElegirCobro(Number(t.dataset.yapeCobro)); draft.yapeId = null; draft.yapeAuto = false; saveDraft();
+  yapeRedibujar();
+}, true);
 $("#v-venta").addEventListener("click", e => {
   const t = e.target.closest("button[data-yape-elegir]"); if (!t) return;
   e.stopPropagation();
@@ -515,19 +600,44 @@ $("#v-venta").addEventListener("click", e => {
 async function yapeApartarParaVenta(totalCobro, folio) {
   if (!draftUsaYape() || !draft.yapeId) return null;
   if (!yapeSesion) { toast("Entra a Yapes para marcar el pago, o quita el Yape elegido."); return false; }
-  try {
-    return await yapeRpc("yape_usar", { p_sesion: yapeSesion.sesion, p_id: draft.yapeId, p_nota: "Venta " + folioTxt(folio) + " · " + money(totalCobro) });
-  } catch (err) {
-    toast(err.message);
-    yapeConsultar();
-    return false;
+  if (yapeSesion.admin) { // el servidor le deja usar los de cualquier tienda: se revisa aquí
+    if (!yapeTodo) { toast("Espera un momento: se están cargando los Yapes."); yapeProgramar(0); return false; }
+    if (yapeTiendasCobro().length && !yapeDeVenta()) { toast("Ese Yape no es de hoy o no es de la tienda con que se cobra aquí. Elige otro."); return false; }
+  }
+  // La nota lleva un código propio de esta venta, guardado en el borrador ANTES de llamar: si la respuesta se pierde,
+  // el siguiente intento reconoce que el Yape lo apartó esta misma venta y sigue, en vez de decir «ya lo usó…».
+  const id = draft.yapeId, sesion = yapeSesion.sesion;
+  if (!draft.yapeApartado || draft.yapeApartado.id !== id) {
+    const p = yapeDeVenta();
+    draft.yapeApartado = { id, cod: crypto.randomUUID().slice(0, 8), dia: p ? diaLima(p.recibido_en) : null };
+    saveDraft();
+  }
+  const ap = draft.yapeApartado, nota = "Venta " + folioTxt(folio) + " · " + money(totalCobro) + " · #" + ap.cod;
+  for (let intento = 1; ; intento++) {
+    try { return await yapeRpc("yape_usar", { p_sesion: sesion, p_id: id, p_nota: nota }); }
+    catch (err) {
+      let seguro = !err.red;
+      if (err.red || /ya lo us/i.test(err.message)) {
+        try {
+          const d = await yapeRpc("yape_listar", { p_sesion: sesion, ...(ap.dia ? { p_dia: ap.dia } : {}) });
+          const p = (d.pagos || []).find(x => x.id === id);
+          if (yapeEsPropio(p)) return p;
+          if (p && p.usado_en) seguro = true; // lo usó otra venta
+        } catch (e) { if (!e.red) { toast(e.message); return false; } }
+      }
+      if (seguro) { toast(!err.red || /ya lo us/i.test(err.message) ? err.message : "Ese Yape ya se usó en otra venta. Elige otro."); yapeConsultar(); return false; }
+      if (intento >= 3 || !navigator.onLine) { toast("Sin conexión con Yapes: la venta NO se emitió. Cuando vuelva el internet, toca Emitir otra vez."); return false; }
+      toast("Internet lento: comprobando el Yape…");
+      await new Promise(r => setTimeout(r, 1500));
+    }
   }
 }
-// si la venta falló después de apartar el Yape, se intenta dejarlo libre otra vez (solo admin puede)
+// Si la venta falló después de apartar el Yape: el admin lo deja libre; si no se puede, queda apartado para esta misma
+// venta (el bloque del Yape lo explica) y al emitir otra vez se usa.
 async function yapeDevolver(pago) {
   if (!pago) return;
-  if (yapeSesion && yapeSesion.admin) { try { await yapeRpc("yape_liberar", { p_sesion: yapeSesion.sesion, p_id: pago.id }); return; } catch {} }
-  toast("El Yape quedó marcado como usado. Pide al administrador que lo libere en Yapes.");
+  if (yapeSesion && yapeSesion.admin) { try { await yapeRpc("yape_liberar", { p_sesion: yapeSesion.sesion, p_id: pago.id }); } catch {} }
+  yapeConsultar();
 }
 
 // ---- avisos con la app cerrada ----
@@ -572,8 +682,7 @@ async function yapeSuscribirPush() {
   return yapePushActivo;
 }
 
-// arranca la consulta si ya había sesión de Yapes guardada
-if (yapeSesion) { yapeProgramar(1500); yapeSesionParaAvisos(); setTimeout(yapeSuscribirPush, 3000); }
+// la consulta arranca en yapeCargarTienda, cuando ya se sabe qué tienda se abrió
 
 // ---- primera vez con la app instalada: pedir permiso de avisos y activar el sonido ----
 // Primero se pide el permiso directo (Chrome y Edge lo muestran al instante). Si el navegador exige un

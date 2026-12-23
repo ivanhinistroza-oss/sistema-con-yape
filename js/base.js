@@ -252,6 +252,7 @@ function cargarBorradoresCuenta() {
   draft = store.get(cuentaClave("mostrador.draft")) || blankDraft();
   ingreso = store.get(cuentaClave("mostrador.ingreso")) || { items: [] };
   quoteEdit = store.get(cuentaClave("mostrador.quoteDraft"));
+  if (typeof yapeCargarTienda === "function") yapeCargarTienda(); // la sesión de Yapes también es de cada tienda
   // las versiones anteriores guardaban un solo borrador para todo el equipo: se descartan
   ["mostrador.draft", "mostrador.ingreso", "mostrador.quoteDraft"].forEach(x => { try { localStorage.removeItem(x); } catch {} });
 }

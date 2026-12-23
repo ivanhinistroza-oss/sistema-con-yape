@@ -345,7 +345,6 @@ $("#v-venta").addEventListener("input", e => {
     const v = t.value.replace(",", ".").replace(/[^0-9.]/g, ""); if (v !== t.value) t.value = v;
     if (montoTxt(draft.recibido) === draftTotal()) draft.recibido = ""; // era el monto exacto del total anterior
     draft.descuento = v;
-    if (draft.yapeAuto) { draft.yapeId = null; draft.yapeAuto = false; } // el Yape que se eligió solo era por el total anterior
     saveDraft(); return renderVenta();
   }
   if (t.id === "d-recibido") { draft.recibido = t.value; saveDraft(); return renderVenta(); }
@@ -367,7 +366,14 @@ $("#v-venta").addEventListener("keydown", e => {
     if (b) b.click();
   }
 });
+// una sola emisión a la vez: si la pantalla se redibuja mientras tanto, el botón nuevo no vende otra vez
+let ventaEmitiendo = false;
 async function emitNote(btn) {
+  if (ventaEmitiendo) return;
+  ventaEmitiendo = true;
+  try { return await emitirVenta(btn); } finally { ventaEmitiendo = false; }
+}
+async function emitirVenta(btn) {
   if (!exigir("venta.crear", "crear ventas")) return;
   const items = draft.items.filter(i => n2(i.cant) > 0).map(i => {
     const linea = { ...i, cant: n2(i.cant), precio: n2(i.precio) };
