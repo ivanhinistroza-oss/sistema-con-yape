@@ -136,6 +136,7 @@ async function yapeConsultar() {
 }
 function yapeRedibujar() {
   yapeBadge();
+  if (S.view === "notas") yapeNotaRedibujar();
   if (S.view === "yapes") renderYapes();
   else if (S.view === "inicio") renderInicio();
   // en Nueva venta solo se redibuja el bloque del Yape, para no mover lo que se está escribiendo
@@ -490,7 +491,7 @@ function yapeSugeridos(total) {
     .filter(p => { const t = new Date(p.recibido_en).getTime(); return Number.isFinite(t) && ahora - t <= YAPE_SUGERIR_MIN * 60000 && ahora - t > -300000; })
     .sort((a, b) => new Date(b.recibido_en) - new Date(a.recibido_en));
 }
-function yapeHace(p) {
+function yapeHaceDe(p) {
   const min = Math.max(0, Math.round((Date.now() + yapeDesfase - new Date(p.recibido_en).getTime()) / 60000));
   return min < 1 ? "recién" : "hace " + min + " min";
 }
@@ -502,7 +503,7 @@ function yapeSugerenciaHtml() {
   if (!lista.length) return vacio;
   return `<div id="d-yape-sug" class="yape-sug" role="status">
     <div class="yape-sug-tit"><span class="yape-sug-ico" aria-hidden="true">📱</span><div><b>${lista.length === 1 ? "Llegó un Yape por el total" : "Llegaron " + lista.length + " Yapes por el total"}</b><small>Toca el del cliente y la venta queda cobrada y emitida.</small></div></div>
-    ${lista.map(p => `<button type="button" class="yape-sug-btn" data-yape-cobrar="${p.id}"><span class="yape-sug-quien"><b>${esc(p.nombre || "Sin nombre")}</b><small>${yapeHace(p)} · ${yapeHora(p.recibido_en)}${yapeDeTienda(p)}</small></span><span class="yape-sug-accion">Cobrar ${money(p.monto)}</span></button>`).join("")}
+    ${lista.map(p => `<button type="button" class="yape-sug-btn" data-yape-cobrar="${p.id}"><span class="yape-sug-quien"><b>${esc(p.nombre || "Sin nombre")}</b><small>${yapeHaceDe(p)} · ${yapeHora(p.recibido_en)}${yapeDeTienda(p)}</small></span><span class="yape-sug-accion">Cobrar ${money(p.monto)}</span></button>`).join("")}
   </div>`;
 }
 // al elegir «Yape»: si hay un solo Yape reciente por el total, se elige solo
@@ -639,6 +640,66 @@ async function yapeDevolver(pago) {
   if (yapeSesion && yapeSesion.admin) { try { await yapeRpc("yape_liberar", { p_sesion: yapeSesion.sesion, p_id: pago.id }); } catch {} }
   yapeConsultar();
 }
+
+// ---- al anular una venta pagada con un Yape ----
+// El Yape sigue «usado» hasta que alguien decida: si el cliente pagará otra venta con él, se libera; si se le devolvió
+// el dinero, debe quedar usado para que nadie lo cobre otra vez. Por eso se pregunta y no se libera solo.
+const yapeDeNotas = new Map(); // id del Yape → cómo estaba la última vez que se revisó (para notas de otros días)
+// ¿el Yape sigue marcado por ESTA venta? (si ya se liberó y se usó en otra, no se toca)
+function yapeEsDeNota(p, n) {
+  if (!p || !p.usado_en || p.id !== n.yapeId) return false;
+  if (n.yapeNota) return p.nota === n.yapeNota;
+  // ventas de antes de guardar yapeNota
+  return /^Venta /.test(p.nota || "") && !/#[0-9a-f]{8}$/.test(p.nota) && !S.notes.some(x => x.id !== n.id && x.yapeId === n.yapeId && x.estado !== "anulada");
+}
+function yapeNotaHtml(n) {
+  const vacio = '<div id="n-yape" hidden></div>';
+  if (!n || n.estado !== "anulada" || !n.yapeId) return vacio;
+  const de = "El Yape de <b>" + esc(n.yapeNombre || "cliente") + "</b> por <b>" + money(n.yapeMonto) + "</b>";
+  if (!yapeSesion) return diaLima(n.fecha) === diaLima(Date.now())
+    ? `<div id="n-yape" class="yape-venta" style="margin:0 0 12px"><p>${de} puede seguir como usado. <button type="button" class="linklike" data-view="yapes">Entra a Yapes</button> para revisarlo.</p></div>` : vacio;
+  const p = ((yapeTodo && yapeTodo.pagos) || []).find(x => x.id === n.yapeId) || yapeDeNotas.get(n.yapeId);
+  if (!yapeEsDeNota(p, n)) return vacio;
+  return `<div id="n-yape" class="yape-venta" style="margin:0 0 12px"><p>${de} sigue como <b>usado</b>.</p>
+    <p class="muted">Si el cliente pagará otra venta con él, ${yapeSesion.admin ? "libéralo" : "pide al administrador que lo libere en Yapes"}. Si le devolviste el dinero, déjalo así.</p>
+    ${yapeSesion.admin ? '<div><button type="button" class="btn" data-yape-nota-liberar>Liberar Yape</button></div>' : ""}</div>`;
+}
+function yapeNotaRedibujar() {
+  const box = $("#n-yape"); if (box) box.outerHTML = yapeNotaHtml(S.notes.find(n => n.id === S.selNote));
+}
+// revisa en el servidor si el Yape sigue marcado por esta venta
+async function yapeRevisarNota(n) {
+  const d = await yapeRpc("yape_listar", { p_sesion: yapeSesion.sesion, p_dia: diaLima(n.fecha) });
+  const p = (d.pagos || []).find(x => x.id === n.yapeId);
+  if (p) yapeDeNotas.set(p.id, p);
+  return yapeEsDeNota(p, n) ? p : null;
+}
+async function yapeLiberarNota(n) {
+  try {
+    if (await yapeRevisarNota(n)) {
+      yapeDeNotas.set(n.yapeId, await yapeRpc("yape_liberar", { p_sesion: yapeSesion.sesion, p_id: n.yapeId }));
+      toast("Yape de " + (n.yapeNombre || "cliente") + " disponible otra vez.");
+    } else toast("Ese Yape ya no está marcado por esta venta.");
+  } catch (e) { toast("No se liberó el Yape. " + e.message); }
+  await yapeConsultar(); yapeNotaRedibujar();
+}
+// se llama cuando la venta ya quedó anulada: un problema aquí no cambia la anulación
+async function yapeTrasAnular(n) {
+  if (!n.yapeId || !yapeSesion) return;
+  let p;
+  try { p = await yapeRevisarNota(n); }
+  catch (e) { return toast("Venta anulada, pero no se pudo revisar su Yape: míralo en la pantalla Yapes."); }
+  yapeNotaRedibujar();
+  if (!p) return;
+  if (!yapeSesion || !yapeSesion.admin) return toast("Venta anulada. Su Yape sigue como usado: solo el administrador puede liberarlo.");
+  if (confirm("Venta anulada. ¿Dejar disponible el Yape de " + (n.yapeNombre || "cliente") + " por " + money(n.yapeMonto) + " para otra venta?\n\nAceptar: el cliente pagará otra venta con él.\nCancelar: le devolviste el dinero; queda como usado.")) await yapeLiberarNota(n);
+}
+$("#v-notas").addEventListener("click", e => {
+  const t = e.target.closest("[data-yape-nota-liberar]"); if (!t) return;
+  const n = S.notes.find(x => x.id === S.selNote);
+  if (!n || !confirm("¿Liberar este Yape? Volverá a quedar disponible para otra venta. No lo liberes si devolviste el dinero.")) return;
+  t.disabled = true; yapeLiberarNota(n);
+});
 
 // ---- avisos con la app cerrada ----
 // Cuando llega un Yape, el panel de Yapes avisa (push) a cada navegador suscrito de esa tienda y a los

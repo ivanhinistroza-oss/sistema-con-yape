@@ -413,7 +413,7 @@ async function emitirVenta(btn) {
   // Yape elegido: se aparta antes de vender, así dos trabajadores no usan el mismo pago
   const yapePago = await yapeApartarParaVenta(dividido ? div.yape : totalCobro, note.folio);
   if (yapePago === false) { btn.disabled = false; return; }
-  if (yapePago) { note.yapeId = yapePago.id; note.yapeNombre = yapePago.nombre || ""; note.yapeMonto = n2(yapePago.monto); }
+  if (yapePago) { note.yapeId = yapePago.id; note.yapeNombre = yapePago.nombre || ""; note.yapeMonto = n2(yapePago.monto); if (yapePago.nota) note.yapeNota = yapePago.nota; }
   let guardada = false; // la venta ya quedó en la base: un error de pantalla después NO es una venta fallida
   try {
     await flushPendingStock();

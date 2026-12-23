@@ -53,7 +53,7 @@ function renderNotas() {
         ${notasDesde ? `<div class="inv-mas" style="margin:10px 0 0"><span class="muted">Se ven las notas de los últimos ${NOTAS_DIAS} días.</span><button class="btn" id="n-todas">Ver todas las notas</button></div>` : ""}
       </div>
       <div style="display:flex;flex-direction:column">
-        ${sel ? ticketHtml(sel) + `<div class="ticket-actions">
+        ${sel ? yapeNotaHtml(sel) + ticketHtml(sel) + `<div class="ticket-actions">
             <button class="btn primary" id="n-print" ${puede("nota.imprimir") ? "" : "hidden"}>Imprimir ticket</button>
             <button class="btn" id="n-copy" ${puede("nota.imprimir") ? "" : "hidden"}>Copiar texto</button>
             ${puede("nota.imprimir") && tktAlgunaVia() ? `<button class="btn" data-tkt-abrir title="Conectar o cambiar la ticketera de este equipo">Ticketera</button>` : ""}
@@ -100,7 +100,8 @@ $("#v-notas").addEventListener("click", async e => {
     try {
       if (propia) {
         await fb.F.rpc("anular_venta_propia", { negocio: fb.negocioId, operacion: crypto.randomUUID(), nota: sel.id });
-        return toast("Nota anulada; el stock se devolvió al inventario");
+        toast("Nota anulada; el stock se devolvió al inventario");
+        return yapeTrasAnular(sel);
       }
       await flushPendingStock();
       if (usaTransacciones()) await fbMovimiento({ deltas: deltasDe(sel.items, +1), anular: sel });
@@ -114,6 +115,7 @@ $("#v-notas").addEventListener("click", async e => {
         }
       }
       toast("Nota anulada; el stock se devolvió al inventario");
+      yapeTrasAnular(sel);
     } catch (err) { toast(err.aviso || (propia && err.message && !/fetch|network/i.test(err.message) ? err.message : "No se pudo anular; no se cambió nada. " + failMsg(err))); t.disabled = false; }
   }
 });
