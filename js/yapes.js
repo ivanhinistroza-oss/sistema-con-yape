@@ -1,10 +1,10 @@
 // ---------- Yapes de la tienda ----------
 // Muestra los Yapes que registra el celular de la tienda (app Yape Captador) y deja usarlos al cobrar.
-// Usa las funciones yape_* de Cimiento (las mismas del panel de Yapes). Cada trabajador entra con su
+// Usa las funciones yape_* del servidor del panel de Yapes (él sabe en qué base viven). Cada trabajador entra con su
 // nombre y PIN de Yapes; la sesión se recuerda en este equipo (Cimiento la alarga sola, 14 días).
 const YAPE_CLAVE = "mostrador.yape.sesion";
-// en la PC de pruebas (localhost) se usa el servidor de pruebas; en la tienda, Cimiento directo
-const YAPE_URL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? location.origin : "https://cimiento.sala-workerd.workers.dev";
+// en la PC de pruebas (localhost) se usa el servidor de pruebas; en la tienda, el servidor del panel de Yapes
+const YAPE_URL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? location.origin : "https://yapes-tienda.sala-workerd.workers.dev";
 // el celular se reporta cada 15 min; igual que el panel de Yapes, se avisa en rojo recién pasados 20 min
 const YAPE_SIN_AVISO_MIN = 20;
 let yapeDesfase = 0; // diferencia entre la hora del servidor y la de este equipo
