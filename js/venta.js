@@ -36,6 +36,7 @@ function pagoResumen(notes) {
 const blankDraft = () => ({ cliente: "", doc: "", obs: "", pago: PAGO_INICIAL, recibido: "", descuento: "", comp: "nota", dirCliente: "", items: [] });
 let draft = blankDraft(); // el de cada tienda y cuenta lo carga cargarBorradoresCuenta (base.js)
 let pickQ = "", pickTimer = 0, saleCategory = "", salePickProductId = null, saleShowAll = false;
+const SALE_VISIBLES = 60; // productos que se dibujan de entrada; el resto sale con «Ver todos»
 const saveDraft = () => guardarBorrador("mostrador.draft", draft);
 const nextFolio = () => S.notes.reduce((m, n) => Math.max(m, n2(n.folio)), notasFolioMax) + 1;
 const draftSubtotal = () => draft.items.reduce((a, i) => a + n2(i.cant) * n2(i.precio), 0);
@@ -184,8 +185,10 @@ function renderVenta() {
   const vaciarBtn = `<button class="btn ghost" id="d-clear" ${draft.items.length || draft.cliente ? "" : "disabled"}>Vaciar</button>`;
   const variantProduct = salePickProductId && S.products.find(p => p.id === salePickProductId);
   const categories = [...new Set(S.products.map(p => String(p.categoria || "").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"));
-  const categoryProducts = saleCategory ? S.products.filter(p => p.categoria === saleCategory) : S.products;
-  const products = q ? productMatches(pickQ).map(x=>x.p) : saleShowAll ? categoryProducts : categoryProducts.slice(0,12);
+  if (saleCategory && !categories.includes(saleCategory)) saleCategory = ""; // la categoría ya no existe (o era de otra tienda)
+  const categoryProducts = saleCategory ? S.products.filter(p => String(p.categoria || "").trim() === saleCategory) : S.products;
+  const candidatos = q ? productMatches(pickQ, Infinity).map(x=>x.p) : categoryProducts;
+  const products = saleShowAll ? candidatos : candidatos.slice(0, SALE_VISIBLES);
   el.innerHTML = `
     <div class="sale-heading"><div><span class="sale-eyebrow">PUNTO DE VENTA</span><h1>Nueva venta</h1><p>Busca tus productos, revisa el cobro y emite la nota.</p></div><div class="sale-heading-meta"><span class="sale-folio">${folioTxt(nextFolio())}</span><span class="sale-cash-status ${opened ? "is-open" : "is-closed"}"><i></i>${opened ? "Caja abierta" : S.cajas.length ? "Caja cerrada" : "Caja no configurada"}</span><small>${esc(usuarioActual()?.nombre || "")}</small></div></div>
     ${S.cajas.length && !opened ? `<div class="banner venta-caja"><span>La caja está cerrada: esta venta no entrará en ningún cierre.</span><button class="btn" data-view="caja">Abrir caja</button></div>` : ""}
@@ -196,7 +199,7 @@ function renderVenta() {
         <div class="picker">
           <div class="scan-row sale-search-row"><label class="f sale-search"><span>Buscar producto</span><svg class="sale-search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="d-pick" value="${esc(pickQ)}" placeholder="${S.products.length ? "Buscar producto o escanear código de barras…" : "Primero agrega productos en Inventario"}" autocomplete="off"></label><button type="button" class="btn" id="d-scan"><svg class="bc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5h3M20 8V5h-3M4 16v3h3M20 16v3h-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>Escanear</button></div>
           ${salePickerHtml(products, `Crear «${esc(pickQ)}»`)}
-          ${!q && !saleShowAll && categoryProducts.length > products.length ? `<button type="button" class="btn ghost sale-more-products" data-sale-more>Ver todos los productos (${categoryProducts.length})</button>` : ""}
+          ${candidatos.length > products.length ? `<button type="button" class="btn ghost sale-more-products" data-sale-more>${q ? "Ver todos los resultados" : "Ver todos los productos"} (${candidatos.length})</button>` : ""}
           ${variantProduct ? saleVariantPickerHtml(variantProduct) : ""}
         </div>
       </section>
@@ -254,7 +257,8 @@ function renderVenta() {
   if (focusId && document.getElementById(focusId)) { const i = document.getElementById(focusId); i.focus(); try { i.setSelectionRange(caret, caret); } catch {} }
 }
 // buscador de productos de Nueva venta y de Cotizaciones
-function productMatches(text) {
+// `max`: cuántos devolver; los parecidos (no exactos) solo completan hasta 8
+function productMatches(text, max = 8) {
   const q = norm(text), palabras = palabrasDe(text);
   if (!q) return [];
   const res = [], otros = [];
@@ -265,12 +269,14 @@ function productMatches(text) {
   });
   // el parecido (errores de tipeo) solo se calcula si hace falta y el catálogo no es enorme
   if (res.length < 8 && S.products.length <= CATALOGO_GRANDE) {
+    const parecidos = [];
     otros.forEach(p => {
       const s = similarity({ nombre: text }, p);
-      if (s >= 0.35) res.push({ p, s });
+      if (s >= 0.35) parecidos.push({ p, s });
     });
+    res.push(...parecidos.sort((a, b) => b.s - a.s).slice(0, 8 - res.length));
   }
-  return res.sort((a, b) => b.s - a.s).slice(0, 8);
+  return res.sort((a, b) => b.s - a.s).slice(0, max);
 }
 function pickerResultsHtml(res, quickLabel) {
   const fotos = anyFoto(), th = p => fotos ? thumbHtml(p, "sm") : "";
@@ -296,7 +302,7 @@ $("#v-venta").addEventListener("click", async e => {
   if (t.dataset.view) return go(t.dataset.view);
   if (t.dataset.saleCategory !== undefined) { saleCategory = t.dataset.saleCategory; saleShowAll = false; salePickProductId = null; return renderVenta(); }
   if (t.hasAttribute("data-sale-more")) { saleShowAll = true; return renderVenta(); }
-  if (t.dataset.saleProduct) { salePickProductId = t.dataset.saleProduct; return renderVenta(); }
+  if (t.dataset.saleProduct) { salePickProductId = t.dataset.saleProduct; renderVenta(); $("#v-venta .sale-variant-picker")?.scrollIntoView({ block: "nearest" }); return; }
   if (t.hasAttribute("data-sale-variants-close")) { salePickProductId = null; return renderVenta(); }
   if (t.dataset.addline) { const p = S.products.find(x => x.id === t.dataset.addline); if (p) addLine(p,t.dataset.variant&&p.variantes&&p.variantes.find(v=>v.id===t.dataset.variant)); return; }
   if (t.dataset.qty) { const it = draft.items[+t.dataset.qty]; if (it) { const c = n2(it.cant); it.cant = Math.max(c < 1 ? c : 1, c + n2(t.dataset.d)); saveDraft(); renderVenta(); } return; }
