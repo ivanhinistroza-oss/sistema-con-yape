@@ -348,7 +348,7 @@ function renderConfig() {
         ${!db || fbMode ? `
         <div class="config-card">
           <h2>Copia de seguridad</h2>
-          <div class="row-actions"><button class="btn" id="exportBackup">Exportar copia</button> <button class="btn" id="importBackup">Importar copia</button></div>
+          <div class="row-actions"><button class="btn" id="exportBackup">Exportar copia</button> <button class="btn" id="importBackup">Importar copia</button></div>${copiaAvisoHtml()}
         </div>` : ""}
         <button class="btn primary config-save" id="saveSettings">Guardar configuración</button>
       </div>
@@ -511,8 +511,10 @@ async function importBackup(file) {
     dialog.onclose = async () => {
       const mode = dialog.returnValue; const incoming = pendingBackup; pendingBackup = null;
       if (!incoming || !["merge", "replace"].includes(mode)) return;
+      if (mode === "replace" && usaTransacciones()) return reemplazarTodo(incoming);
       try {
         if (mode === "replace") {
+          if (!db && !copiaPregunta(incoming, S)) return;
           if (db) {
             const notasBorrar = await notasCompletas();
             await Promise.all(S.products.map(p => removeProduct(p.id)));
