@@ -17,6 +17,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const folioTxt = f => "NV-" + String(f).padStart(5, "0");
 // una línea de descuento (precio negativo) no es una unidad vendida
 const itemUnits = i => n2(i.precio) < 0 ? 0 : n2(i.cant);
+const esDescuento = i => n2(i.precio) < 0; // línea «Descuento» o «Descuento COT-…»: no es un producto
 const fmtDate = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString("es", { day: "2-digit", month: "2-digit", year: "numeric" }) + " " + d.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" }); };
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 

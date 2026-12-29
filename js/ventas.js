@@ -233,7 +233,7 @@ function vendedoresResumen(notes) {
   const m = new Map();
   notes.filter(n => n.estado !== "anulada").forEach(n => {
     const label = n.vendedorNombre || "Sin registrar", d = m.get(label) || { label, count: 0, total: 0, und: 0 };
-    d.count++; d.total = round2(d.total + n2(n.total)); d.und += n.items.reduce((a, i) => a + n2(i.cant), 0);
+    d.count++; d.total = round2(d.total + n2(n.total)); d.und += n.items.reduce((a, i) => a + itemUnits(i), 0);
     m.set(label, d);
   });
   return [...m.values()].sort((a, b) => b.total - a.total);
@@ -313,7 +313,7 @@ function trendSvg(trend, n, top) {
 }
 function salesTopData(notes) {
   const products=new Map(),variants=new Map(),categories=new Map();
-  notes.filter(n=>n.estado!=="anulada").forEach(n=>n.items.forEach(i=>{const p=S.products.find(x=>x.id===i.productId),savedName=i.variantId?String(i.nombre||"").replace(/\s+–\s+[^–]*$/,""):i.nombre,name=p?p.nombre:savedName,key=i.productId||name,units=n2(i.cant),amount=units*n2(i.precio);if(!products.has(key))products.set(key,{label:name,units:0,amount:0});products.get(key).units+=units;products.get(key).amount+=amount;if(i.variantId){const v=(p?.variantes||[]).find(x=>x.id===i.variantId),size=i.talla||v?.talla||"Sin talla",color=i.color||v?.color||"Sin color",vk=key+size+color;if(!variants.has(vk))variants.set(vk,{label:`${name} – ${size} / ${color}`,value:0});variants.get(vk).value+=units;}else{const cat=p?.categoria||"Sin categoría";categories.set(cat,(categories.get(cat)||0)+units);}}));
+  notes.filter(n=>n.estado!=="anulada").forEach(n=>n.items.forEach(i=>{if(esDescuento(i))return;const p=S.products.find(x=>x.id===i.productId),savedName=i.variantId?String(i.nombre||"").replace(/\s+–\s+[^–]*$/,""):i.nombre,name=p?p.nombre:savedName,key=i.productId||name,units=n2(i.cant),amount=units*n2(i.precio);if(!products.has(key))products.set(key,{label:name,units:0,amount:0});products.get(key).units+=units;products.get(key).amount+=amount;if(i.variantId){const v=(p?.variantes||[]).find(x=>x.id===i.variantId),size=i.talla||v?.talla||"Sin talla",color=i.color||v?.color||"Sin color",vk=key+size+color;if(!variants.has(vk))variants.set(vk,{label:`${name} – ${size} / ${color}`,value:0});variants.get(vk).value+=units;}else{const cat=p?.categoria||"Sin categoría";categories.set(cat,(categories.get(cat)||0)+units);}}));
   const top=[...products].map(([key,x])=>({...x,key,value:salesTopMode==="units"?x.units:x.amount})).sort((a,b)=>b.value-a.value).slice(0,10), detail=variants.size?[...variants.values()].sort((a,b)=>b.value-a.value).slice(0,8):[...categories].map(([label,value])=>({label,value})).sort((a,b)=>b.value-a.value).slice(0,8);
   return {top,detail,variants:variants.size>0,products};
 }
@@ -337,7 +337,7 @@ function renderSalesTable(notes) {
     else if(salesSort==="cliente")v=String(a.cliente||"").localeCompare(String(b.cliente||""),"es");
     else if(salesSort==="total")v=n2(a.total)-n2(b.total);
     else if(salesSort==="productos")v=a.items.map(i=>i.nombre).join(" ").localeCompare(b.items.map(i=>i.nombre).join(" "),"es");
-    else if(salesSort==="unidades")v=a.items.reduce((x,i)=>x+n2(i.cant),0)-b.items.reduce((x,i)=>x+n2(i.cant),0);
+    else if(salesSort==="unidades")v=a.items.reduce((x,i)=>x+itemUnits(i),0)-b.items.reduce((x,i)=>x+itemUnits(i),0);
     else if(salesSort==="pago")v=String(a.pago||PAGO_SIN_DATO).localeCompare(String(b.pago||PAGO_SIN_DATO),"es");
     else if(salesSort==="vendedor")v=String(a.vendedorNombre||"").localeCompare(String(b.vendedorNombre||""),"es");
     else if(salesSort==="estado")v=String(a.estado||"").localeCompare(String(b.estado||""),"es");
@@ -350,9 +350,9 @@ function renderSalesTable(notes) {
     const variant=[i.talla,i.color].filter(Boolean).join(" / ");
     const name=i.nombre||"Producto";
     return `${name}${variant&&!name.includes(variant)?` – ${variant}`:""} ×${qty(i.cant)}`;
-  }).join(", "),units=n.items.reduce((a,i)=>a+n2(i.cant),0),voided=n.estado==="anulada";return `<tr data-sales-note="${esc(n.id)}"><td class="${voided?"voided":""}">${esc(fmtDate(n.fecha))}</td><td class="${voided?"voided":""}">${esc(folioTxt(n.folio))}</td><td class="${voided?"voided":""}">${esc(n.cliente||"Público en general")}</td><td class="${voided?"voided":""}" title="${esc(summary)}"><span class="sales-summary">${esc(summary)}</span></td><td class="num ${voided?"voided":""}">${qty(units)}</td><td class="num ${voided?"voided":""}">${money(n.total)}</td><td class="${voided?"voided":""}">${esc(n.pago||PAGO_SIN_DATO)}</td><td class="${voided?"voided":""}">${esc(n.vendedorNombre||"—")}</td><td><span class="chip ${voided?"out":""}">${voided?"Anulada":"Emitida"}</span></td></tr>`;}).join("");
+  }).join(", "),units=n.items.reduce((a,i)=>a+itemUnits(i),0),voided=n.estado==="anulada";return `<tr data-sales-note="${esc(n.id)}"><td class="${voided?"voided":""}">${esc(fmtDate(n.fecha))}</td><td class="${voided?"voided":""}">${esc(folioTxt(n.folio))}</td><td class="${voided?"voided":""}">${esc(n.cliente||"Público en general")}</td><td class="${voided?"voided":""}" title="${esc(summary)}"><span class="sales-summary">${esc(summary)}</span></td><td class="num ${voided?"voided":""}">${qty(units)}</td><td class="num ${voided?"voided":""}">${money(n.total)}</td><td class="${voided?"voided":""}">${esc(n.pago||PAGO_SIN_DATO)}</td><td class="${voided?"voided":""}">${esc(n.vendedorNombre||"—")}</td><td><span class="chip ${voided?"out":""}">${voided?"Anulada":"Emitida"}</span></td></tr>`;}).join("");
   // las anuladas se muestran en la tabla pero no suman, igual que en los indicadores
-  const units=notes.reduce((a,n)=>a+(n.estado==="anulada"?0:n.items.reduce((b,i)=>b+n2(i.cant),0)),0),total=notes.reduce((a,n)=>a+(n.estado==="anulada"?0:n2(n.total)),0);
+  const units=notes.reduce((a,n)=>a+(n.estado==="anulada"?0:n.items.reduce((b,i)=>b+itemUnits(i),0)),0),total=notes.reduce((a,n)=>a+(n.estado==="anulada"?0:n2(n.total)),0);
   return `<div class="toolbar"><h2 style="margin-right:auto">Todas las ventas</h2><input class="grow" type="search" id="salesSearch" placeholder="Buscar cliente, folio o producto" value="${esc(salesQ)}"><button class="btn" id="salesExport">Exportar Excel</button></div><div class="summary-table-wrap"><table class="summary-table sales-table"><thead><tr>${columns.map(([key,title])=>`<th><button data-sales-sort="${key}">${title}${salesSort===key?(salesDir===1?" ↑":" ↓"):""}</button></th>`).join("")}</tr></thead><tbody>${body||`<tr><td colspan="9" class="sales-empty">Aún no hay ventas en este período. <button class="btn primary" data-view="venta">Nueva venta</button></td></tr>`}</tbody><tfoot><tr><td colspan="4">Totales del período</td><td class="num">${qty(units)}</td><td class="num">${money(total)}</td><td colspan="3"></td></tr></tfoot></table></div>${shown.length<rows.length?`<div class="toolbar" style="justify-content:center;margin-top:12px"><button class="btn" id="salesMore">Mostrar más</button></div>`:""}`;
 }
 // «Mis ventas» (vendedora sin estadísticas): sus propias ventas, una por una, con cada producto
@@ -362,8 +362,8 @@ if (!misPeriods.some(([k]) => k === misPeriod)) misPeriod = "today";
 function misVentaHtml(n, admin = false) {
   const anulada = n.estado === "anulada", d = new Date(n.fecha), hoy = d.toDateString() === new Date().toDateString();
   const cuando = (hoy ? "Hoy" : d.toLocaleDateString("es", { weekday: "short", day: "numeric", month: "short" })) + ", " + d.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" });
-  const lineas = (n.items || []).filter(i => i.nombre !== "Descuento" || n2(i.precio) >= 0);
-  const desc = (n.items || []).filter(i => i.nombre === "Descuento" && n2(i.precio) < 0).reduce((a, i) => a + n2(i.precio) * n2(i.cant || 1), 0);
+  const lineas = (n.items || []).filter(i => !esDescuento(i));
+  const desc = (n.items || []).filter(esDescuento).reduce((a, i) => a + n2(i.precio) * n2(i.cant || 1), 0);
   const und = lineas.reduce((a, i) => a + n2(i.cant), 0);
   const pagos = Array.isArray(n.pagos) && n.pagos.length ? n.pagos.map(p => esc(p.medio) + " " + money(p.monto)).join(" + ") : esc(n.pago || PAGO_SIN_DATO);
   const comp = n.comprobante && typeof compNumTxt === "function" ? (typeof COMP_TIPOS !== "undefined" && COMP_TIPOS[compTipoDe(n.comprobante)] ? COMP_TIPOS[compTipoDe(n.comprobante)].corto + " " : "") + compNumTxt(n.comprobante) : "";
@@ -402,7 +402,7 @@ function salesPorFechaHtml(notes) {
     if (n.estado === "anulada") f.anuladas++;
     else {
       f.count++; f.total = round2(f.total + n2(n.total));
-      f.und += (n.items || []).filter(i => i.nombre !== "Descuento").reduce((a, i) => a + n2(i.cant), 0);
+      f.und += (n.items || []).reduce((a, i) => a + itemUnits(i), 0);
       pagoResumen([n]).forEach(x => f.pagos.set(x.label, round2((f.pagos.get(x.label) || 0) + x.total)));
       if (n.vendedorNombre) f.vend.add(n.vendedorNombre);
     }
@@ -450,7 +450,7 @@ function ventanaPintar() {
   const d = $("#ventasDlg"), lista = ventanaFiltradas(), validas = lista.filter(n => n.estado !== "anulada");
   const total = validas.reduce((a, n) => a + n2(n.total), 0);
   const parte = ventDlg.pago ? validas.reduce((a, n) => a + pagoResumen([n]).filter(x => x.label === ventDlg.pago).reduce((b, x) => b + x.total, 0), 0) : 0;
-  const und = validas.reduce((a, n) => a + (n.items || []).filter(i => i.nombre !== "Descuento").reduce((b, i) => b + n2(i.cant), 0), 0);
+  const und = validas.reduce((a, n) => a + (n.items || []).reduce((b, i) => b + itemUnits(i), 0), 0);
   const pagos = [...new Set(ventDlg.notes.flatMap(ventPagos))], vends = [...new Set(ventDlg.notes.map(ventVend))];
   const chips = (lista, sel, attr, todos) => lista.length < 2 && !sel ? "" : `<div class="vd-chips"><button type="button" ${attr}="" aria-pressed="${!sel}">${todos}</button>${lista.map(x => `<button type="button" ${attr}="${esc(x)}" aria-pressed="${sel === x}">${esc(x)}</button>`).join("")}</div>`;
   const varios = new Set(lista.map(n => new Date(n.fecha).toDateString())).size > 1;
@@ -459,8 +459,8 @@ function ventanaPintar() {
     const f = new Date(n.fecha), anulada = n.estado === "anulada";
     let cab = "";
     if (varios && f.toDateString() !== dia) { dia = f.toDateString(); const t = salesDiaNombre(dayStart(f)); cab = `<h3 class="vd-dia">${esc(t.charAt(0).toUpperCase() + t.slice(1))}</h3>`; }
-    const lineas = (n.items || []).filter(i => i.nombre !== "Descuento" || n2(i.precio) >= 0);
-    const desc = (n.items || []).filter(i => i.nombre === "Descuento" && n2(i.precio) < 0).reduce((a, i) => a + n2(i.precio) * n2(i.cant || 1), 0);
+    const lineas = (n.items || []).filter(i => !esDescuento(i));
+    const desc = (n.items || []).filter(esDescuento).reduce((a, i) => a + n2(i.precio) * n2(i.cant || 1), 0);
     const pago = Array.isArray(n.pagos) && n.pagos.length ? n.pagos.map(x => x.medio + " " + money(x.monto)).join(" + ") : (n.pago || PAGO_SIN_DATO);
     const comp = n.comprobante && typeof compNumTxt === "function" ? " · " + compNumTxt(n.comprobante) : "";
     return cab + `<article class="vd-venta${anulada ? " anulada" : ""}">
@@ -471,7 +471,7 @@ function ventanaPintar() {
   }).join("");
   // lo vendido, sumado por producto
   const prod = new Map();
-  validas.forEach(n => (n.items || []).forEach(i => { if (i.nombre === "Descuento") return; const k = i.nombre || "Producto", x = prod.get(k) || { k, cant: 0, imp: 0 }; x.cant += n2(i.cant); x.imp = round2(x.imp + n2(i.precio) * n2(i.cant)); prod.set(k, x); }));
+  validas.forEach(n => (n.items || []).forEach(i => { if (esDescuento(i)) return; const k = i.nombre || "Producto", x = prod.get(k) || { k, cant: 0, imp: 0 }; x.cant += n2(i.cant); x.imp = round2(x.imp + n2(i.precio) * n2(i.cant)); prod.set(k, x); }));
   const prods = [...prod.values()].sort((a, b) => b.cant - a.cant || b.imp - a.imp);
   d.innerHTML = `<div class="vd-head"><div><h2>${esc(ventDlg.titulo)}</h2><p class="muted">${esc(ventDlg.sub)}</p></div><div class="vd-acc"><button type="button" class="btn sm" id="vdImprimir">Imprimir</button><button type="button" class="btn sm" data-vd-cerrar aria-label="Cerrar">✕</button></div></div>
     <div class="vd-cuerpo">

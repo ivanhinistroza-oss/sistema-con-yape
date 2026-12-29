@@ -181,6 +181,7 @@ function repBarras(filas) {
 function repProductos(ok) {
   const m = new Map();
   ok.forEach(n => (n.items || []).forEach(i => {
+    if (esDescuento(i)) return;
     const k = i.productId || norm(i.nombre), p = i.productId && S.products.find(x => x.id === i.productId);
     const d = m.get(k) || { label: p ? p.nombre : i.variantId ? String(i.nombre || "").replace(/\s+–\s+[^–]*$/, "") : i.nombre || "Sin nombre", monto: 0, cantidad: 0 };
     d.monto = round2(d.monto + n2(i.cant) * n2(i.precio));

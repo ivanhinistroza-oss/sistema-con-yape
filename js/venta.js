@@ -220,8 +220,8 @@ function renderVenta() {
             const available = pv ? n2(pv.stock) : p && totalStock(p);
             const over = p && n2(i.cant) > available;
             return `<div class="line">
-              <div class="nm">${esc(i.nombre)}<small>${p ? `stock ${qty(available)} ${esc(p.unidad || "und")}` : i.productId ? "producto eliminado" : "no descuenta stock"}</small>${over ? `<small class="warnline">Supera el stock disponible</small>` : ""}</div>
-              <div class="qty-step"><button type="button" data-qty="${k}" data-d="-1" aria-label="Uno menos"${n2(i.cant) <= 1 ? " disabled" : ""}>−</button><input type="text" id="l-cant-${k}" data-cant="${k}" value="${esc(String(i.cant))}" inputmode="decimal" autocomplete="off" aria-label="Cantidad"><button type="button" data-qty="${k}" data-d="1" aria-label="Uno más">+</button></div>
+              <div class="nm">${esc(i.nombre)}<small>${p ? `stock ${qty(available)} ${esc(p.unidad || "und")}` : i.productId ? "producto eliminado" : esDescuento(i) ? "se resta una sola vez" : "no descuenta stock"}</small>${over ? `<small class="warnline">Supera el stock disponible</small>` : ""}</div>
+              ${esDescuento(i) ? `<div class="qty-step" style="visibility:hidden"></div>` : `<div class="qty-step"><button type="button" data-qty="${k}" data-d="-1" aria-label="Uno menos"${n2(i.cant) <= 1 ? " disabled" : ""}>−</button><input type="text" id="l-cant-${k}" data-cant="${k}" value="${esc(String(i.cant))}" inputmode="decimal" autocomplete="off" aria-label="Cantidad"><button type="button" data-qty="${k}" data-d="1" aria-label="Uno más">+</button></div>`}
               <span class="line-precio">${money(i.precio)}<small>c/u</small></span>
               <span class="sub">${money(n2(i.cant) * n2(i.precio))}</span>
               <button class="x" data-rmline="${k}" aria-label="Quitar ${esc(i.nombre)}">×</button>

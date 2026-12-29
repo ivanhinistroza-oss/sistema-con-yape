@@ -1,6 +1,6 @@
 // ---------- diálogo producto ----------
 const dlg = $("#dlg");
-let editing = null;
+let editing = null, editBase = null; // editBase: el producto tal como estaba al abrir la ventana
 let editFoto = ""; // foto del producto que se está editando ("" = sin foto)
 // ---------- costo y ganancia ----------
 const tieneCosto = p => p && p.costo != null && p.costo !== "";
@@ -43,6 +43,7 @@ function gananciaDe(ok) {
 function openProduct(id) {
   if (!exigir(id ? "producto.editar" : "producto.crear", id ? "editar productos" : "crear productos")) return;
   editing = id ? S.products.find(p => p.id === id) : null;
+  editBase = editing ? structuredClone(editing) : null;
   $("#pformTitle").textContent = editing ? "Editar producto" : "Nuevo producto";
   $("#p-nombre").value = editing ? editing.nombre : "";
   $("#p-categoria").value = editing ? editing.categoria || "" : "";
@@ -355,6 +356,30 @@ $("#p-del").onclick = async e => {
   if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = "Confirmar eliminación"; return; }
   try { await removeProduct(editing.id); dlg.close(); toast("Producto eliminado"); } catch (err) { toast(failMsg(err)); }
 };
+// Mientras la ventana estaba abierta se pudo vender o ingresar mercadería. En vez de guardar el stock que se veía al
+// abrir, se toma el de ahora y se le suma solo lo que la persona cambió. Devuelve true si el stock se había movido.
+async function stockAlGuardar(p, base) {
+  const ahora = await readProduct(p.id).catch(e => { if (e && e.code === "unavailable") return null; throw e; }) || S.products.find(x => x.id === p.id);
+  if (!ahora) return false;
+  const mezcla = (puesto, antes, hoy) => Math.round((n2(hoy) + n2(puesto) - n2(antes)) * 1000) / 1000;
+  const vb = base.variantes || [], va = ahora.variantes || [];
+  let movido = false;
+  if (p.variantes) {
+    p.variantes.forEach(v => {
+      const b = vb.find(x => x.id === v.id), a = va.find(x => x.id === v.id);
+      if (!b || !a) return;
+      if (n2(a.stock) !== n2(b.stock)) movido = true;
+      v.stock = mezcla(v.stock, b.stock, a.stock);
+    });
+    // tallas o colores que otro equipo agregó mientras tanto: se conservan
+    va.forEach(a => { if (!vb.some(b => b.id === a.id) && !p.variantes.some(v => v.id === a.id)) { p.variantes.push(a); movido = true; } });
+    p.stock = totalStock(p);
+  } else if (!vb.length && !va.length) {
+    movido = n2(ahora.stock) !== n2(base.stock);
+    p.stock = mezcla(p.stock, base.stock, ahora.stock);
+  }
+  return movido;
+}
 $("#pform").addEventListener("submit", async e => {
   e.preventDefault();
   const nombre = $("#p-nombre").value.trim();
@@ -381,7 +406,11 @@ $("#pform").addEventListener("submit", async e => {
   if (webVinculada()) { if ($("#p-web").checked) p.web = true; else delete p.web; }
   delete p.ejemplo;
   const btn = $("#p-save"); btn.disabled = true;
-  try { await putProductUnico(p, editing); dlg.close(); toast(editing ? "Producto actualizado" : "Producto guardado"); }
+  try {
+    const movido = editing && await stockAlGuardar(p, editBase);
+    await putProductUnico(p, editing); dlg.close();
+    toast(movido ? `Producto actualizado. El stock cambió mientras lo editabas: quedó en ${qty(p.stock)}.` : editing ? "Producto actualizado" : "Producto guardado");
+  }
   catch (err) {
     if (err.aviso) { const a = $("#p-nombre-aviso"); a.textContent = err.aviso; a.hidden = false; $("#p-nombre").focus(); }
     else { const er = $("#p-err"); er.textContent = failMsg(err); er.hidden = false; }

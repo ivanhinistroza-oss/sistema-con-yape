@@ -200,8 +200,7 @@ function cotizacionCodigo(codigo) {
   quotePickQ = codigo;
   renderQuoteEditor();
   if (hit.p.variantes && hit.p.variantes.length && !hit.v) return "Elige la talla y el color de " + hit.p.nombre + " en la lista.";
-  const b = [...document.querySelectorAll("#v-cotizaciones [data-addline]")].find(x => x.dataset.addline === hit.p.id && (!hit.v || x.dataset.variant === hit.v.id));
-  if (b) b.click();
+  quoteAgregar(hit.p, hit.v);
   return "Agregado: " + hit.p.nombre + (hit.v ? " – " + [hit.v.talla, hit.v.color].filter(Boolean).join(" / ") : "");
 }
 // devuelve el mensaje; si el código no existe y se puede crear, abre el producto nuevo con ese código

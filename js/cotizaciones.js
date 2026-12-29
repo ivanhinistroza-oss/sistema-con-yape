@@ -108,7 +108,9 @@ function csvText(rows) {
 
 // ---------- cotizaciones ----------
 const quoteNum = n => "COT-" + String(n).padStart(5, "0");
-const blankQuote = () => ({ id: null, numero: null, cliente: "", doc: "", telefono: "", direccion: "", validez: 15, descuento: "", obs: store.get("mostrador.quoteObs") || "", items: [] });
+// las condiciones de la última cotización se recuerdan por tienda; si aún no hay, se toman de su cotización más reciente
+const quoteObsGuardada = () => store.get(tiendaClave("mostrador.quoteObs")) ?? ([...S.quotes].sort((a, b) => new Date(b.fecha) - new Date(a.fecha))[0]?.obs || "");
+const blankQuote = () => ({ id: null, numero: null, cliente: "", doc: "", telefono: "", direccion: "", validez: 15, descuento: "", obs: quoteObsGuardada(), items: [] });
 let quoteEdit = null; // por tienda y cuenta: cargarBorradoresCuenta (base.js); // null: se ve la lista; un objeto: se está armando una cotización
 let quoteQ = "", quotePickQ = "", quoteBatchProductId = null, selQuote = null, quotesBlocked = false;
 const saveQuoteDraft = () => guardarBorrador("mostrador.quoteDraft", quoteEdit);
@@ -382,6 +384,12 @@ async function sendQuotePdf(q, btn) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   toast(phoneShare ? "PDF descargado. Adjúntalo en el chat de WhatsApp." : "PDF descargado. Arrástralo al chat de WhatsApp que se abrió.");
 }
+// suma una unidad a la cotización (la usan el botón de la lista y el lector de códigos)
+function quoteAgregar(p, v) {
+  const ex = quoteEdit.items.find(i => i.productId === p.id && i.variantId === (v && v.id));
+  if (ex) ex.cant = n2(ex.cant) + 1; else quoteEdit.items.push(itemFromProduct(p, v));
+  quoteBatchProductId = null; quotePickQ = ""; saveQuoteDraft(); renderQuoteEditor(); $("#q-pick").focus();
+}
 async function saveQuote(btn) {
   const qd = quoteEdit;
   const prev = qd.id ? S.quotes.find(x => x.id === qd.id) : null;
@@ -404,7 +412,7 @@ async function saveQuote(btn) {
   btn.disabled = true;
   try {
     await putQuote(quote);
-    store.set("mostrador.quoteObs", quote.obs);
+    store.set(tiendaClave("mostrador.quoteObs"), quote.obs);
     quoteEdit = null; quotePickQ = ""; quoteBatchProductId = null; saveQuoteDraft();
     selQuote = quote.id;
     toast("Cotización " + quoteNum(quote.numero) + " guardada");
@@ -454,9 +462,7 @@ $("#v-cotizaciones").addEventListener("click", async e => {
       const p = S.products.find(x => x.id === t.dataset.addline); if (!p) return;
       const v = t.dataset.variant && p.variantes && p.variantes.find(x => x.id === t.dataset.variant);
       if (p.variantes && p.variantes.length && !v) return;
-      const ex = quoteEdit.items.find(i => i.productId === p.id && i.variantId === (v && v.id));
-      if (ex) ex.cant = n2(ex.cant) + 1; else quoteEdit.items.push(itemFromProduct(p, v));
-      quoteBatchProductId = null; quotePickQ = ""; saveQuoteDraft(); renderQuoteEditor(); return $("#q-pick").focus();
+      return quoteAgregar(p, v);
     }
     if (t.dataset.quickadd) {
       quoteEdit.items.push({ nombre: quotePickQ.trim(), unidad: "und", cant: 1, precio: 0 });
