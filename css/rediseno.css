@@ -466,3 +466,9 @@ dialog.tiendas-dlg[open],dialog.traslado-dlg[open]{display:flex;flex-direction:c
   .tr-total{width:100%}
   .tr-plan-lista > div{flex-direction:column}
 }
+
+/* ---------- resultados largos de búsqueda (Ingreso y Traslado): se deslizan dentro de su caja ---------- */
+.ing-res{max-height:420px;overflow-y:auto}
+.ing-res-row{flex-shrink:0}
+.tr-res{max-height:320px;overflow-y:auto}
+.busq-mas{margin-top:6px;color:var(--accent)}

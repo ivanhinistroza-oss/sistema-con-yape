@@ -52,12 +52,12 @@ function ingresoCodigo(codigo) {
 function ingresoResultadosHtml() {
   const q = norm(ingresoQ);
   if (!q) return `<div class="ing-ayuda">${S.products.length ? `<b>Busca el producto que llegó</b><span>Escribe su nombre o código, o usa el lector de códigos. Si es un producto nuevo, créalo primero en <button type="button" class="link" data-view="inventario">Inventario</button>.</span>` : `<b>Aún no tienes productos</b><span>Crea tus productos en Inventario y luego registra aquí la mercadería que te llega.</span>`}</div>`;
-  const res = productMatches(ingresoQ).slice(0, 8);
+  const { res, mas } = busquedaLista("ingreso", ingresoQ);
   if (!res.length) return `<div class="ing-ayuda"><b>No encontramos ese producto</b><span>Revisa cómo se escribe, o créalo en <button type="button" class="link" data-view="inventario">Inventario</button>.</span></div>`;
   return `<div class="ing-res">${res.map(({ p }) => {
     const vs = p.variantes || [], ya = ingreso.items.some(x => x.pid === p.id);
     return `<button type="button" class="ing-res-row" data-ing-add="${esc(p.id)}">${thumbHtml(p, "sm")}<span class="ing-res-name"><b>${esc(p.nombre)}</b><small>${esc(p.categoria || "Sin categoría")}${p.codigo ? ` · <span class="num">${esc(p.codigo)}</span>` : ""}${vs.length ? ` · ${vs.length} tallas/colores` : ""}</small></span><span class="ing-res-stock num">${qty(totalStock(p))} ${esc(p.unidad || "und")}</span><span class="ing-res-add">${ya ? "✓" : "+"}</span></button>`;
-  }).join("")}</div>`;
+  }).join("")}</div>${mas}`;
 }
 // cuadro talla × color con una casilla por combinación; si no forman un cuadro, una lista
 function ingresoVariantesHtml(p, it) {
@@ -182,6 +182,7 @@ $("#v-ingreso").addEventListener("keydown", e => {
 $("#v-ingreso").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.ingAdd) return ingresoAgregar(b.dataset.ingAdd);
+  if (b.dataset.busqMas) return busquedaAbrir("ingreso", ingresoQ, "#ing-res .ing-res", () => { $("#ing-res").innerHTML = ingresoResultadosHtml(); });
   if (b.dataset.ingRm) { ingreso.items = ingreso.items.filter(x => x.pid !== b.dataset.ingRm); ingresoGuardar(); return renderIngreso(); }
   if (b.id === "ing-vaciar") { if (!confirm("¿Quitar todos los productos de la lista?")) return; ingreso = { items: [] }; ingresoGuardar(); return renderIngreso(); }
   if (b.id === "ing-scan") return abrirEscaner(c => { const m = ingresoCodigo(c); if (m) toast(m); return false; }, "Apunta la cámara a cada producto que llegó. Cada lectura suma una unidad.");

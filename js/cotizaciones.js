@@ -276,7 +276,7 @@ function renderQuoteEditor() {
   const focusId = document.activeElement && document.activeElement.id;
   const caret = focusId && document.activeElement.selectionStart;
   const qd = quoteEdit;
-  const res = productMatches(quotePickQ);
+  const { res, mas } = busquedaLista("cotizacion", quotePickQ);
   const sub = quoteSubtotal(qd);
   const total = Math.max(0, round2(sub - n2(qd.descuento)));
   const validez = n2(qd.validez) || 15;
@@ -292,7 +292,7 @@ function renderQuoteEditor() {
         </div>
         <div class="picker">
           <div class="scan-row"><label class="f"><span>Agregar producto</span><input type="search" id="q-pick" value="${esc(quotePickQ)}" placeholder="Escribe nombre o código" autocomplete="off"></label><button type="button" class="btn" id="q-scan"><svg class="bc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5h3M20 8V5h-3M4 16v3h3M20 16v3h-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>Escanear</button></div>
-          ${norm(quotePickQ) ? quotePickerHtml(res, `Agregar «${esc(quotePickQ)}» como ítem libre`) : ""}
+          ${norm(quotePickQ) ? quotePickerHtml(res, `Agregar «${esc(quotePickQ)}» como ítem libre`) + mas : ""}
           ${quoteBatchProductId ? (() => { const p = S.products.find(x => x.id === quoteBatchProductId); return p ? quoteBatchPickerHtml(p, qd) : ""; })() : ""}
         </div>
         <div class="lines">
@@ -422,6 +422,7 @@ $("#v-cotizaciones").addEventListener("click", async e => {
   // editor
   if (quoteEdit) {
     if (t.id === "q-scan") return abrirEscaner(cotizacionCodigo, "Apunta la cámara a cada producto. Se agregan solos; toca Listo al terminar.");
+    if (t.dataset.busqMas) return busquedaAbrir("cotizacion", quotePickQ, "#v-cotizaciones .results", renderQuoteEditor);
     if (t.hasAttribute("data-qbatch")) {
       quoteBatchProductId = t.dataset.qbatch; quotePickQ = ""; return renderQuoteEditor();
     }

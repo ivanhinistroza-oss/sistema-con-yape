@@ -278,6 +278,20 @@ function productMatches(text, max = 8) {
   }
   return res.sort((a, b) => b.s - a.s).slice(0, max);
 }
+// Cotizaciones, Ingreso y Traslado: los primeros resultados y, si hay más, un botón que los muestra todos
+const busquedaAbierta = {}; // lugar → texto del que se pidió ver todo
+function busquedaLista(lugar, texto) {
+  const todos = productMatches(texto, Infinity);
+  const res = busquedaAbierta[lugar] === texto ? todos : todos.slice(0, SALE_VISIBLES);
+  return { res, mas: todos.length > res.length ? `<button type="button" class="btn ghost busq-mas" data-busq-mas="${lugar}">Ver todos los resultados (${todos.length})</button>` : "" };
+}
+// `redibujar` vuelve a armar la lista; se conserva hasta dónde se había deslizado
+function busquedaAbrir(lugar, texto, caja, redibujar) {
+  const y = $(caja)?.scrollTop || 0;
+  busquedaAbierta[lugar] = texto;
+  redibujar();
+  const c = $(caja); if (c) c.scrollTop = y;
+}
 function pickerResultsHtml(res, quickLabel) {
   const fotos = anyFoto(), th = p => fotos ? thumbHtml(p, "sm") : "";
   const variantBtn = (p, v) => `<button data-addline="${esc(p.id)}" data-variant="${esc(v.id)}">${th(p)}<span>${esc(p.nombre)} – ${esc([v.talla, v.color].filter(Boolean).join(" / "))}</span><span class="num">${money(v.precio ?? p.precio)}</span><small>${esc(v.codigo || p.codigo || "")}</small><small class="num">stock ${qty(v.stock)} ${esc(p.unidad || "und")}</small></button>`;

@@ -135,9 +135,9 @@ function trRecientesHtml() {
 }
 function trResultadosHtml() {
   const q = tr.q.trim(); if (!q) return "";
-  const res = productMatches(q).slice(0, 6);
+  const { res, mas } = busquedaLista("traslado", q);
   if (!res.length) return `<p class="muted tr-nada">No encontramos ese producto en esta tienda.</p>`;
-  return `<div class="tr-res">${res.map(({ p }) => `<button type="button" class="tr-res-row" data-tr-add="${esc(p.id)}">${thumbHtml(p, "sm")}<span><b>${esc(p.nombre)}</b><small>hay ${qty(totalStock(p))} ${esc(p.unidad || "und")}${(p.variantes || []).length ? " · " + p.variantes.length + " tallas/colores" : ""}</small></span><span class="tr-mas">${tr.items.some(i => i.pid === p.id) ? "✓" : "+"}</span></button>`).join("")}</div>`;
+  return `<div class="tr-res">${res.map(({ p }) => `<button type="button" class="tr-res-row" data-tr-add="${esc(p.id)}">${thumbHtml(p, "sm")}<span><b>${esc(p.nombre)}</b><small>hay ${qty(totalStock(p))} ${esc(p.unidad || "und")}${(p.variantes || []).length ? " · " + p.variantes.length + " tallas/colores" : ""}</small></span><span class="tr-mas">${tr.items.some(i => i.pid === p.id) ? "✓" : "+"}</span></button>`).join("")}</div>${mas}`;
 }
 function trItemHtml(it) {
   const p = S.products.find(x => x.id === it.pid);
@@ -201,6 +201,7 @@ async function trClick(e) {
   const d = $("#trasladoDlg");
   if (e.target === d || e.target.closest("[data-tr-cerrar]")) return d.close();
   const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.busqMas) return busquedaAbrir("traslado", tr.q.trim(), "#trRes .tr-res", () => { $("#trRes").innerHTML = trResultadosHtml(); });
   if (b.dataset.trAdd) {
     if (!tr.items.some(x => x.pid === b.dataset.trAdd)) tr.items.unshift({ pid: b.dataset.trAdd, cant: {} });
     tr.q = ""; trPintar();
