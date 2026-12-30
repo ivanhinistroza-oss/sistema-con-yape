@@ -1,4 +1,4 @@
-const CACHE_NAME = "mostrador-importarcopia-20261228d";
+const CACHE_NAME = "mostrador-stockajustes-20261230a";
 // librerías de Firebase: se guardan para poder abrir la app sin internet
 const SDK_ORIGIN = "https://www.gstatic.com";
 const APP_FILES = [

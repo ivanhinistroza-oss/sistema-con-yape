@@ -225,14 +225,14 @@ document.addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.altKey || !usuarioActual() || document.querySelector("dialog[open]")) return;
   const a = document.activeElement;
   if (a && a.matches("input,textarea,select,[contenteditable]")) return;
-  if (S.view !== "venta" && S.view !== "inventario" && !(S.view === "cotizaciones" && quoteEdit)) return;
+  if (S.view !== "venta" && S.view !== "inventario" && S.view !== "ingreso" && !(S.view === "cotizaciones" && quoteEdit)) return;
   const ahora = Date.now();
   if (e.key === "Enter") {
     const codigo = cunaTexto;
     cunaTexto = "";
     if (codigo.length < 4 || ahora - cunaHora > 100) return;
     e.preventDefault();
-    const m = S.view === "venta" ? ventaCodigo(codigo) : S.view === "inventario" ? inventarioCodigo(codigo) : cotizacionCodigo(codigo);
+    const m = S.view === "venta" ? ventaCodigo(codigo) : S.view === "inventario" ? inventarioCodigo(codigo) : S.view === "ingreso" ? ingresoCodigo(codigo) : cotizacionCodigo(codigo);
     if (m) toast(m);
   } else if (e.key.length === 1) {
     if (ahora - cunaHora > 100) cunaTexto = "";

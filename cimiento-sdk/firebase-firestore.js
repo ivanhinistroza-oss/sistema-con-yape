@@ -451,6 +451,19 @@ export function writeBatch() {
   return lote;
 }
 
+// Filas de productos (una sola vez cada una, aunque la miren varias escuchas) con las escuchas que las muestran.
+function filasDeProducto(key) {
+  const filas = new Map();
+  for (const o of oyentes) {
+    if (o.q.tabla !== "products") continue;
+    const f = o.filas.get(key);
+    if (f) filas.set(f, [...(filas.get(f) || []), o]);
+  }
+  return filas;
+}
+// Versión que tiene este equipo de cada producto ANTES de pedir el cambio. Si al volver la respuesta la fila ya es otra,
+// el aviso en vivo se adelantó y trae el stock del servidor: restar otra vez lo dejaría mal hasta recargar.
+const versionesDe = (negocio, items) => new Map((items || []).flatMap(it => [...filasDeProducto(`${negocio}/${it.id}`).keys()].map(f => [f.key, f.actualizado])));
 /** Función propia de la base; Mostrador la usa para el stock y las invitaciones. */
 export async function rpc(nombre, args) {
   if (nombre === "unirme") {
@@ -463,20 +476,20 @@ export async function rpc(nombre, args) {
   // se pueden hacer sin internet. Llevan una operación única para que reenviarlos no descuente dos veces.
   // Traslado a otra tienda: solo con internet. Lo que sale de esta tienda se ve enseguida en este equipo.
   if (nombre === "trasladar_stock") {
+    const antes = versionesDe(args.origen, args.items);
     const r = await llamar(nombre, args);
     if (!args.simular && r && !r.repetido) {
       try {
-        for (const it of args.items || []) for (const o of oyentes) {
-          if (o.q.tabla !== "products") continue;
-          const key = `${args.origen}/${it.id}`, f = o.filas.get(key);
-          if (!f) continue;
+        for (const it of args.items || []) for (const [f, quienes] of filasDeProducto(`${args.origen}/${it.id}`)) {
+          const key = f.key;
+          if (f.actualizado !== antes.get(key)) continue;
           const data = structuredClone(f.data), cant = Number(it.cant) || 0;
           if (it.variantId) {
             const v = (data.variantes || []).find(x => x.id === it.variantId);
             if (v) v.stock = Number(v.stock || 0) - cant;
             data.stock = (data.variantes || []).reduce((sum, x) => sum + Number(x.stock || 0), 0);
           } else data.stock = Number(data.stock || 0) - cant;
-          f.data = data; await fuera.almacen.guardar(`${sesionActual()?.uid || "anon"}:products:${key}`, f); avisar(o);
+          f.data = data; await fuera.almacen.guardar(`${sesionActual()?.uid || "anon"}:products:${key}`, f); quienes.forEach(o => avisar(o));
         }
       } catch (e) { console.error("No se pudo reflejar el traslado en este equipo:", e); }
     }
@@ -485,18 +498,18 @@ export async function rpc(nombre, args) {
   if (nombre !== "ajustar_stock" && nombre !== "movimiento") return llamar(nombre, args);
   const payload = { ...args, operacion: crypto.randomUUID() };
   const piso = x => (payload.piso0 ? Math.max(0, x) : x);
+  const antes = versionesDe(payload.negocio, payload.items || payload.deltas);
   const reflejarStock = async () => {
-    for (const it of payload.items || payload.deltas || []) for (const o of oyentes) {
-      if (o.q.tabla !== "products") continue;
-      const key = `${payload.negocio}/${it.id}`, f = o.filas.get(key);
-      if (!f) continue;
+    for (const it of payload.items || payload.deltas || []) for (const [f, quienes] of filasDeProducto(`${payload.negocio}/${it.id}`)) {
+      const key = f.key;
+      if (f.actualizado !== antes.get(key)) continue;
       const data = structuredClone(f.data);
       if (it.variantId) {
         const v = (data.variantes || []).find(x => x.id === it.variantId);
         if (v) v.stock = piso(Number(v.stock || 0) + Number(it.delta));
         data.stock = (data.variantes || []).reduce((sum, x) => sum + Number(x.stock || 0), 0);
       } else data.stock = piso(Number(data.stock || 0) + Number(it.delta));
-      f.data = data; await fuera.almacen.guardar(`${sesionActual()?.uid || "anon"}:products:${key}`, f); avisar(o);
+      f.data = data; await fuera.almacen.guardar(`${sesionActual()?.uid || "anon"}:products:${key}`, f); quienes.forEach(o => avisar(o));
     }
   };
   // La nota nueva o anulada también se ve enseguida en este equipo.

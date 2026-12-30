@@ -171,6 +171,26 @@ $("#v-ingreso").addEventListener("input", e => {
     return ingresoRefrescar(it.pid);
   }
 });
+// Después de agregar un producto el cursor queda en su cantidad: si ahí llega otra lectura del lector USB, no es una
+// cantidad sino el siguiente producto. Se reconoce porque escribe muy rápido y termina con Enter.
+let ingLectura = { campo: null, texto: "", hora: 0, antes: "" };
+$("#v-ingreso").addEventListener("keydown", e => {
+  const c = e.target;
+  if (c.dataset.ingCant === undefined && c.dataset.ingCosto === undefined) return;
+  const ahora = Date.now(), l = ingLectura, seguida = l.campo === c && ahora - l.hora <= 100;
+  if (e.key === "Enter") {
+    ingLectura = { campo: null, texto: "", hora: 0, antes: "" };
+    if (!seguida || l.texto.length < 4) return;
+    e.preventDefault();
+    c.value = l.antes; // lo que decía el campo antes de la lectura
+    c.dispatchEvent(new Event("input", { bubbles: true }));
+    const m = ingresoCodigo(l.texto);
+    if (m) toast(m);
+  } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (seguida) { l.texto += e.key; l.hora = ahora; }
+    else ingLectura = { campo: c, texto: e.key, hora: ahora, antes: c.value };
+  }
+});
 $("#v-ingreso").addEventListener("keydown", e => {
   if (e.target.id !== "ing-q" || e.key !== "Enter") return;
   e.preventDefault();

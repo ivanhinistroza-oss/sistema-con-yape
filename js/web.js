@@ -40,10 +40,7 @@ async function vincularWeb(on) {
   const { F, fs } = fb, nid = fb.negocioId;
   try {
     await fbWrite(F.setDoc(F.doc(fs, "catalogo/" + nid), { activa: on, negocio: S.settings.negocio || "", actualizado: new Date().toISOString() }));
-    const s = { ...S.settings, webVinculada: on };
-    await putSettings(s);
-    S.settings = s;
-    if (configDraft) configDraft.webVinculada = on;
+    await guardarAjustes({ webVinculada: on });
     webSync();
     renderConfig();
     toast(on ? "Tienda web vinculada" : "Tienda web desvinculada");

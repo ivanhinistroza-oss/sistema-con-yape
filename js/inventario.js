@@ -264,7 +264,19 @@ function rowHtml(p) {
 
 // Borrador de la configuración: lo que se escribe solo cambia la vista previa
 // hasta pulsar "Guardar configuración". Se descarta al salir de la vista.
-let configDraft = null;
+let configDraft = null, configBase = null; // configBase: los ajustes tal como estaban al empezar a editar
+// Guarda SOLO los ajustes que se cambiaron, sobre los que hay ahora en el servidor: otro administrador pudo cambiar los demás.
+async function guardarAjustes(cambios, quitar = []) {
+  if (!exigir("ajustes.editar", "editar ajustes")) return;
+  const doc = db && db.doc("settings/app"), hoy = doc ? await doc.get() : null, existe = !!(hoy && hoy.exists);
+  const s = { ...(existe ? hoy.data() : S.settings), ...cambios };
+  quitar.forEach(k => delete s[k]);
+  if (existe && !quitar.length) { if (Object.keys(cambios).length) await doc.update(cambios); }
+  else await putSettings(s);
+  S.settings = { negocio: "Mi negocio", moneda: "S/", ...s };
+  // lo guardado aparte (logo, tienda web) deja de contar como cambio sin guardar
+  if (configDraft) for (const k of [...Object.keys(cambios), ...quitar]) for (const x of [configDraft, configBase]) { if (k in s) x[k] = s[k]; else delete x[k]; }
+}
 const CONFIG_SAMPLE_ITEMS = [
   { cant: 2, unidad: "und", nombre: "Polo algodón – M / Negro", precio: 35 },
   { cant: 1, unidad: "und", nombre: "Gorra bordada", precio: 25 },
@@ -283,7 +295,7 @@ function renderConfigPreview() {
 }
 function renderConfig() {
   const el = $("#v-config");
-  if (!configDraft) configDraft = { ...S.settings };
+  if (!configDraft) { configDraft = { ...S.settings }; configBase = { ...S.settings }; }
   const s = configDraft;
   const field = (label, key, placeholder = "", attrs = "") => `
         <label class="f"><span>${label}</span>
@@ -393,15 +405,15 @@ document.addEventListener("click", e => {
     const values = {};
     for (const [k, v] of Object.entries(configDraft)) values[k] = typeof v === "string" ? v.trim() : v;
     { const aviso = factValidar(values); if (aviso) return toast(aviso); }
-    // se parte de los ajustes actuales para no borrar el logo ni otros datos
-    const s = { ...S.settings, ...values, negocio: values.negocio || "Mi negocio", moneda: values.moneda || "S/" };
-    putSettings(s).then(() => {
-      S.settings = s;
+    values.negocio = values.negocio || "Mi negocio"; values.moneda = values.moneda || "S/";
+    const cambios = Object.fromEntries(Object.entries(values).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(configBase[k])));
+    t.disabled = true;
+    guardarAjustes(cambios).then(() => {
       configDraft = null;
-      $("#bizName").textContent = s.negocio;
+      $("#bizName").textContent = S.settings.negocio;
       renderConfig();
       toast("Configuración guardada");
-    }).catch(e => toast(failMsg(e)));
+    }).catch(e => { t.disabled = false; toast(failMsg(e)); });
     return;
   }
   if (t.dataset.paper && configDraft) {
@@ -412,10 +424,7 @@ document.addEventListener("click", e => {
   }
   if (t.id === "pickLogo") { $("#logoFile").click(); return; }
   if (t.id === "removeLogo") {
-    const s = { ...S.settings }; delete s.logo;
-    putSettings(s).then(() => {
-      S.settings = s;
-      if (configDraft) delete configDraft.logo;
+    guardarAjustes({}, ["logo"]).then(() => {
       toast("Logo quitado");
       renderConfig();
     }).catch(e => toast(failMsg(e)));
@@ -472,10 +481,7 @@ async function saveLogo(file) {
   let logo = c.toDataURL("image/png");
   if (logo.length > 150000) logo = c.toDataURL("image/jpeg", 0.85);
   try {
-    const s = { ...S.settings, logo };
-    await putSettings(s);
-    S.settings = s;
-    if (configDraft) configDraft.logo = logo;
+    await guardarAjustes({ logo });
     toast("Logo guardado. Ya sale en los tickets.");
     renderConfig();
   }
