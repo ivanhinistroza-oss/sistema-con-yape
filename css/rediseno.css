@@ -472,3 +472,37 @@ dialog.tiendas-dlg[open],dialog.traslado-dlg[open]{display:flex;flex-direction:c
 .ing-res-row{flex-shrink:0}
 .tr-res{max-height:320px;overflow-y:auto}
 .busq-mas{margin-top:6px;color:var(--accent)}
+
+/* ---- Caja: lo vendido por medio de pago, en grande ---- */
+.rc .caja-vendido{font-size:18px;margin:0 0 10px}
+.caja-medios{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:20px}
+.caja-medio{--c:var(--muted);position:relative;display:flex;align-items:center;gap:12px;min-width:0;padding:16px;border-radius:16px;border:1.5px solid color-mix(in srgb,var(--c) 30%,var(--line));background:color-mix(in srgb,var(--c) 7%,var(--surface))}
+.caja-medio i{position:absolute;top:12px;right:12px;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--c) 16%,var(--surface));color:var(--c);font-style:normal}
+.caja-medio i svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cm-txt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;container-type:inline-size}
+.cm-txt > span{line-height:26px;font-weight:600;font-size:15px}
+.cm-txt b{font-size:clamp(14px,14cqi,30px);font-weight:800;line-height:1.15;letter-spacing:-.02em;white-space:nowrap}
+.cm-txt small{color:var(--muted);font-size:13px}
+.cm-efectivo{--c:var(--ok)} .cm-yape{--c:var(--accent)} .cm-plin{--c:var(--cian)} .cm-tarjeta{--c:var(--azul)}
+.caja-medio.cm-total{grid-column:1/-1;background:var(--menu);border-color:var(--menu);color:#fff}
+.caja-medio.cm-total small{color:#D8CDEB}
+.caja-debe{display:flex;flex-direction:column;gap:4px;padding:16px;border-radius:14px;background:var(--ok-soft);color:var(--ok-ink)}
+.caja-debe span{font-weight:600}
+.caja-debe b{font-size:34px;font-weight:800;line-height:1.1;letter-spacing:-.02em}
+.caja-debe small{font-size:14px}
+.rc-dif:not(:empty){font-size:18px}
+.caja-last .caja-medios{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0}
+.caja-last .caja-medio{padding:12px}
+.caja-last .caja-medio i{display:none}
+.caja-last .caja-lines{background:var(--surface)}
+.caja-last .caja-lines .num{white-space:nowrap}
+.caja-last-sub{margin:-8px 0 0;color:var(--muted);font-size:14px}
+.caja-last .rc-dif{margin:0}
+.caja-ticket summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--accent)}
+.caja-ticket summary::before{content:"▸";margin-right:8px}
+.caja-ticket[open] summary::before{content:"▾"}
+@media (max-width:620px){
+  .caja-medios{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .caja-medio{padding:12px;gap:10px}
+  #v-caja > .caja-medios .caja-medio i{display:none}
+}

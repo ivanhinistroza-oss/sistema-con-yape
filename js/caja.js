@@ -77,6 +77,26 @@ function cajaVendedoresHtml(vs) {
     </details>`).join("")}
   </div>`;
 }
+// Lo vendido por cada medio de pago, en grande, para cuadrar sin leer el ticket.
+// Efectivo y Yape salen siempre (aunque sean 0); los demás, solo si hubo cobros. Un pago dividido suma cada parte en su medio.
+function cajaMediosHtml(pagos, total, ventas) {
+  const lista = pagos || [], de = m => lista.find(d => d.label === m);
+  const filas = [...MEDIOS_PAGO.filter(m => m === PAGO_INICIAL || m === "Yape" || de(m)).map(m => de(m) || { label: m, count: 0, total: 0 }), ...lista.filter(d => !MEDIOS_PAGO.includes(d.label))];
+  return `<div class="caja-medios">
+    ${filas.map(d => `<div class="caja-medio cm-${norm(d.label).replace(/[^a-z]+/g, "-")}"><i aria-hidden="true">${PAGO_ICONO[d.label] || "•"}</i><span class="cm-txt"><span>${esc(d.label)}</span><b class="num">${money(d.total)}</b><small>${d.count === 1 ? "1 cobro" : d.count + " cobros"}</small></span></div>`).join("")}
+    <div class="caja-medio cm-total"><span class="cm-txt"><span>Total vendido</span><b class="num">${money(total)}</b><small>${n2(ventas) === 1 ? "1 venta" : n2(ventas) + " ventas"}</small></span></div>
+  </div>`;
+}
+// Último cierre: el resultado y los montos a la vista; el ticket completo queda plegado.
+let cajaTicketAbierto = false;
+function cajaUltimoHtml(c, aviso, conMontos) {
+  const d = round2(n2(c.diferencia));
+  return `<div class="caja-last"><h2>Último cierre</h2><p class="caja-last-sub">${fmtDate(c.cerradaEn)}${c.cerradaPorNombre ? " · " + esc(c.cerradaPorNombre) : ""}</p>${cajaAvisoHtml(aviso)}
+    <p class="rc-dif ${d === 0 ? "cuadra" : d < 0 ? "falta" : "sobra"}">${esc(cajaDifTxt(d))}</p>
+    ${conMontos ? cajaMediosHtml(c.pagos, c.ventasTotal, c.ventasCount) + `<div class="caja-lines"><div class="tr"><span>Efectivo que debía haber</span><b class="num">${money(c.esperado)}</b></div><div class="tr"><span>Efectivo contado</span><b class="num">${money(c.contado)}</b></div></div>` : ""}
+    <details class="caja-ticket"${cajaTicketAbierto ? " open" : ""}><summary>Ver ticket completo</summary>${cajaTicketHtml(c)}</details>
+    <div class="ticket-actions"><button class="btn" data-caja-print="${esc(c.id)}">Imprimir cierre</button></div></div>`;
+}
 function cajaDifTxt(d) {
   d = round2(d);
   return d === 0 ? "Efectivo cuadra" : d < 0 ? "Faltan " + money(-d) : "Sobran " + money(d);
@@ -142,18 +162,9 @@ function renderCaja() {
           <div class="stat rc-stat rs-b"><span class="rs-stat-icon">${rsIcon("reloj")}</span><span class="rc-stat-body"><span>Abrió ${esc(abierta.abiertaPorNombre || "")}</span><b>${fmtDate(abierta.abiertaEn)}</b></span></div>
           <div class="stat rc-stat rs-c"><span class="rs-stat-icon">${rsIcon("recibo")}</span><span class="rc-stat-body"><span>Ventas desde la apertura</span><b class="num">${res.ventasCount}</b></span></div>
         </div>
-        ${ver ? `<div class="caja-lines caja-ef">
-          <div class="tr caja-sec"><span><i class="sw" style="background:${pagoColor(PAGO_INICIAL)}"></i>Efectivo en caja</span></div>
-          <div class="tr"><span>Monto inicial</span><span class="num">${money(abierta.montoInicial)}</span></div>
-          <div class="tr"><span>Ventas en efectivo <span class="muted">(${(res.pagos.find(d => d.label === PAGO_INICIAL) || { count: 0 }).count})</span></span><span class="num">${money(res.efectivo)}</span></div>
-          <div class="tr caja-total"><span>Efectivo esperado en caja</span><span class="num">${money(res.esperado)}</span></div>
-        </div>` : `<p class="muted">Cuenta el efectivo de la caja y escribe el total. El resultado aparece al cerrar.</p>`}
+        ${ver ? `<div class="caja-debe"><span>Efectivo que debe haber en caja</span><b class="num">${money(res.esperado)}</b><small>${money(abierta.montoInicial)} para empezar + ${money(res.efectivo)} de ventas en efectivo</small></div>` : `<p class="muted">Cuenta el efectivo de la caja y escribe el total. El resultado aparece al cerrar.</p>`}
         <label class="f"><span>Efectivo contado</span><input type="text" inputmode="decimal" id="c-contado" value="${esc(cajaForm.contado)}" placeholder="0.00" autocomplete="off"></label>
         ${ver ? `<p class="muted" id="c-dif" aria-live="polite"></p>` : ""}
-        ${ver ? (() => { const otros = res.pagos.filter(d => d.label !== PAGO_INICIAL); return otros.length ? `<div class="caja-lines caja-otros">
-          <div class="tr caja-sec"><span>Cobrado por otros medios</span><small>No entra a la caja</small></div>
-          ${otros.map(d => `<div class="tr"><span><i class="sw" style="background:${pagoColor(d.label)}"></i>${esc(d.label)} <span class="muted">(${d.count})</span></span><span class="num">${money(d.total)}</span></div>`).join("")}
-        </div>` : ""; })() : ""}
         ${ver ? cajaVendedoresHtml(res.vendedores) : ""}
         <label class="f"><span>Observaciones</span><textarea id="c-obs" rows="2" placeholder="Opcional">${esc(cajaForm.obs)}</textarea></label>
         <div class="caja-actions"><button class="btn primary" id="c-cerrar">Cerrar caja</button></div>
@@ -170,9 +181,10 @@ function renderCaja() {
     ${usaTransacciones() && cajaProteccion === false && ver ? `<p class="banner">Falta instalar en el servidor la protección de caja (cimiento/002_caja_unica.sql): mientras tanto, dos equipos podrían abrir dos cajas y el cierre cuenta solo las ventas de este equipo.</p>` : ""}
     ${cajasBlocked ? `<p class="banner">Para guardar la caja falta actualizar las reglas de Firebase: copia el archivo <b>firestore.rules</b> en Firestore → Reglas → Publicar.</p>` : ""}
     ${notasAviso()}
+    ${abierta && ver ? `<h2 class="caja-vendido">Vendido en esta caja</h2>${cajaMediosHtml(res.pagos, res.ventasTotal, res.ventasCount)}` : ""}
     <div class="caja-grid">
       ${panel}
-      ${ultimo ? `<div class="caja-last"><h2>Último cierre</h2>${cajaAvisoHtml(avisoUltimo)}${cajaTicketHtml(ultimo)}<div class="ticket-actions"><button class="btn" data-caja-print="${esc(ultimo.id)}">Imprimir cierre</button></div></div>` : ""}
+      ${ultimo ? cajaUltimoHtml(ultimo, avisoUltimo, !abierta) : ""}
     </div>
     ${ver && cerradas.length ? `<h2 class="caja-hist">Cierres anteriores</h2><div class="summary-table-wrap"><table class="user-table caja-tabla">
       <thead><tr><th>Cierre</th><th>Cerró</th><th class="num">Esperado</th><th class="num">Contado</th><th>Resultado</th><th></th></tr></thead>
@@ -199,6 +211,7 @@ function cajaDifActualizar(res) {
   const contado = cajaMonto(cajaForm.contado);
   out.textContent = contado === null ? "" : cajaDifTxt(contado - res.esperado);
 }
+$("#v-caja").addEventListener("toggle", e => { if (e.target.classList.contains("caja-ticket")) cajaTicketAbierto = e.target.open; }, true);
 $("#v-caja").addEventListener("input", e => {
   const id = e.target.id;
   if (id === "c-inicial") cajaForm.inicial = e.target.value;
